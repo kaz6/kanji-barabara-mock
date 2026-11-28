@@ -156,7 +156,7 @@ test("届き方（D-004。KJ-003 の遊びでは使わないが表引きは残�
   assert.equal(K.delivered(T, "天上天下").join(""), "一一人卜一一一人一卜");
 });
 
-test("待ち時間：反転10秒・巡り1秒・同音20秒（値は rules.json から読む）。二人は別々", () => {
+test("待ち時間：反転5秒・巡り1秒・同音20秒（値は rules.json から読む）。二人は別々", () => {
   const g = newGame();
   let [id] = setHand(g, g.me, "上");
   assert.equal(chars(g.invert(g.me, [id]).cards), "下");
@@ -823,7 +823,7 @@ test("ログ：書き出しの頭に仮置きの値を全部書く", () => {
   assert.match(head, /放った字数×1枚を場から選んで、取りきるまで、ほかの手は何もできない（取れる枚数はためられない）/);
   assert.match(head, /引き直し 1試合5回まで・0点→5点→10点→15点→20点と回数で上がる・手札を全部入れ替え（8枚）。点はマイナスになってよい（足りなくても払える）/);
   assert.match(head, /勝ち 先に50点、または10分で点の多い方/);
-  assert.match(head, /反転=10秒 巡り=1秒 同音=20秒/);
+  assert.match(head, /反転=5秒 巡り=1秒 同音=20秒/);
   assert.match(head, /CPU 15〜20秒に1回動く/);
   assert.ok(head.includes(`rules=${D.rules.version}`), "rules.json の version");
   assert.match(head, /# レベル N5\n/, "選んだレベル（このテストは N5 で作ったゲーム）");

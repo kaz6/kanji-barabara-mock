@@ -855,7 +855,7 @@
               let better = !best;
               for (let i = 0; !better && i < rank.length && rank[i] <= best.rank[i]; i++) if (rank[i] < best.rank[i]) better = true; // 辞書順で小さければ入れ替え
               if (better) {
-                best = { tier: 2, ids: lit, button: btn, op: opName, word: w, rank };
+                best = { tier: 2, ids: lit, button: btn, op: opName, word: w, rank, from: x.c, pick: k === "homophone" ? out[0] : null }; // KJ-155：同音のときは、選ぶ一覧で光らせる字（pick）と、その一覧を開く札の字（from）も持つ。言葉は文字で出さない
               }
               break; // この操作・この札の最初の語（よく使う語が先）
             }
