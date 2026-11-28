@@ -304,7 +304,7 @@
 - 戻し方：コミットを revert（または rules の headline を外す。見出しを選ぶ処理は rules に headline が無くても既定値で動くので、画面から消すには revert）。localStorage などに残るものはない
 
 ### R-180 再戦を待っている間に、相手が黙って閉じたら気づく（KJ-158。受け箱 P-158。P-141〔R-167〕のレビューの「直すべき」の残り）
-- 決めたこと（カードどおり）：①ページを閉じる・離れるとき（`pagehide`。`visibilitychange` の hidden では送らない）、試合中か再戦の受け付け中なら leave の event 行を fetch の `keepalive` で送る（`c.leaveRow()`・`r.leaveRow()` が行を返し、送るのは index.html の `sendLeaveOnHide`）。届かないこともある前提。②再戦の受け付けも ping（8秒ごと。key は `<役>-<nonce>-rp<n>`、payload `{type:"ping"}`）を送り合い、相手の行が25秒届かなければ「相手が抜けた」と同じ扱い（`r.oppGone()`。数は試合中の `MATCH_PING_SEC`・`MATCH_GONE_SEC` と同じ）。③相手が抜けた扱いのあいだに go が来ても始めない（この行では「戻った」と数えない）。作った側も、抜けた扱いのあいだは go を入れず、入る側も again を入れない。抜けた扱いで「もう一度」を押すとはじめる前の画面へ
+- 決めたこと（カードどおり）：①ページを閉じる・離れるとき（`pagehide`。`visibilitychange` の hidden では送らない）、試合中か再戦の受け付け中なら leave の event 行を fetch の `keepalive` で送る（`c.leaveRow()`・`r.leaveRow()` が行を返し、送るのは index.html の `sendLeaveOnHide`）。届かないこともある前提。②再戦の受け付けも ping（8秒ごと。key は `<役>-<nonce>-rp<n>`、payload `{type:"ping"}`）を送り合い、相手の行が25秒届かなければ「相手が抜けた」と同じ扱い（`r.oppGone()`。数は試合中の `MATCH_PING_SEC`・`MATCH_GONE_SEC` と同じ）。③相手の leave の行が来たあとに go が来ても始めない（25秒の途絶えだけでは go を捨てない：go は作った側が生きている印で、捨てると作った側だけ始まるため。レビューの指摘）。作った側も、抜けた扱いのあいだは go を入れず、入る側も again を入れない。抜けた扱いで「もう一度」を押すとはじめる前の画面へ
 - 仮決め：「抜けた扱い」は固定ではなく、相手の行（ping・again など）が来れば戻る（試合中の `oppGone` と同じ）。leave の行は今まで通り戻らない。表・列・試合中の通信の決まり・何勝何敗の数え方は変えていない
 - 却下した案：なし
 - 戻し方：コミットを revert。localStorage などに残るものはない（表に足した新しい kind も無い。ping は 'event' 行）

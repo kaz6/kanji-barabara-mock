@@ -225,7 +225,7 @@ test("KJ-158 片方がもう一度を押して黙って閉じた→もう片方�
   assert.deepEqual(starts, { host: [], guest: [] });
 });
 
-test("KJ-158 抜けたあとに go が来ても始めない（抜けた行のあと／ping が途絶えたあと）", async () => {
+test("KJ-158 抜けた行のあとに go が来ても始めない（ping の途絶えだけでは捨てない）", async () => {
   const goRow = { match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "host-go", player: "host", payload: { type: "go", next: "m-bbbbbbbbbbbbbbbb" }, created_at: 7000 };
   { // 抜けた行のあと
     const { claims, starts, A, B } = clocked();
@@ -235,13 +235,13 @@ test("KJ-158 抜けたあとに go が来ても始めない（抜けた行のあ
     assert.equal(B.onRow(goRow), false);
     assert.deepEqual(starts.guest, []);
   }
-  { // ping が25秒途絶えたあと
+  { // ping が25秒途絶えていても、作った側の go が届けば始める（作った側だけ始まって入る側が取り残されないように）
     const { clock, starts, B } = clocked();
     await B.again(); await settle();
     clock.t += 30; await B.pump(false);
-    assert.equal(B.onRow(goRow), false, "go は無視");
-    assert.deepEqual(starts.guest, []);
-    assert.equal(B.oppGone(), true, "go の行では戻らない");
+    assert.equal(B.oppGone(), true);
+    assert.equal(B.onRow(goRow), true, "go は始める");
+    assert.equal(starts.guest.length, 1);
   }
   { // 生きていれば今まで通り始まる
     const { starts, B } = clocked();

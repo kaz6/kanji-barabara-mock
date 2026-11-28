@@ -2219,7 +2219,7 @@
       if (r.stopped || !row || typeof row !== "object" || row.match_id !== mid || row.kind !== "event" || !ROLES.includes(row.player)) return false;
       const p = row.payload;
       if (!p || typeof p !== "object" || Array.isArray(p)) return false;
-      if (p.type === "go" && r.oppGone()) return false; // 抜けたあとに go が来ても始めない（KJ-158。この行では「戻った」とも数えない）
+      if (p.type === "go" && r.oppLeft) return false; // 抜けた行が来たあとに go が来ても始めない（KJ-158）。25秒の途絶えだけでは捨てない（go の行は作った側が生きている印。捨てると作った側だけ始まる）
       if (row.player === oppRole) { lastOppRowAt = now(); if (wasGone && !r.oppLeft) { wasGone = false; changed(); } } // 相手の行が来た（戻ってきた）
       if (goOk(row, p)) return go(row); // 作った側は自分の go 行も（subscribe で）受け取って始める。入る側は作った側の行で始める
       if (row.player === role) { if (p.type === "again" && !r.pressed) { r.pressed = true; againSent = true; changed(); return true; } return false; }

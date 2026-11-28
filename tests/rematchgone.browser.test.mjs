@@ -132,13 +132,11 @@ test("KJ-158 再戦を待つあいだ、黙って閉じた相手に気づく（�
     assert.equal(await B.page.evaluate(() => __KJ.rematch.rem.oppGone()), false, "すぐには抜けた扱いにならない");
     await B.page.evaluate(() => { window.__off += 30000; }); // 30秒たった
     await B.page.waitForFunction(() => /相手が抜けた$/.test(document.getElementById("msg").textContent), null, { timeout: 6000 });
-    const before = [...store.keys()].length;
     await click(B, "again");
     await B.page.waitForFunction(() => !document.getElementById("setup").hidden, null, { timeout: 6000 });
     assert.equal(rows("go").length, 0, "go は入らない");
     assert.equal([...store.values()].filter((r) => r.player === "guest" && r.payload.type === "again").length, 0, "B の again も入れない");
     assert.equal(await gameId(A), id1, "A も始まっていない");
-    assert.ok([...store.keys()].length >= before);
     for (const P of [A, B]) assert.deepEqual(P.errors, []);
     await A.ctx.close(); await B.ctx.close();
   });
