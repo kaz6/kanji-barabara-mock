@@ -17,6 +17,7 @@ test("rules.bgm：数え下げは 参・弐・壱 を1秒ずつ。曲が鳴り�
   assert.equal(B.fast_last_sec, 30, "KJ-153：最後の30秒");
   assert.equal(B.gain.song, 0.7, "KJ-153：曲の音量");
   assert.equal(B.gain.noise, 0.6, "ノイズの輪は今のまま");
+  assert.ok(B.gain.needle > 1 && B.gain.needle <= 1.4,"KJ-153：針の音は 1 より大きく、割れない上限 1.4 まで");
   assert.ok(B.gain.needle > B.gain.noise, "KJ-153：針の音はノイズよりはっきり");
   assert.equal(B.fade_in_sec, 0.5, "KJ-153：曲の鳴り出しのフェードイン");
   assert.equal(B.fast_rate, 1.1);

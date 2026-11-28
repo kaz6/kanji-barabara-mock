@@ -63,7 +63,7 @@ const FAKE = () => {
     get currentTime() { return performance.now() / 1000; }
     get destination() { return {}; }
     resume() { return Promise.resolve(); }
-    createGain() { const g = { gain: new Param(1), connect() {} }; g.gain.owner = "gain"; return g; }
+    createGain() { const g = { gain: new Param(1), connect() {} }; g.gain.owner = "gain"; let v = 1; Object.defineProperty(g.gain, "value", { get() { return v; }, set(x) { v = x; log.ev.push({ type: "gainval", v: x, at: performance.now() / 1000 }); } }); return g; }
     createBufferSource() {
       const s = { buffer: null, loop: false, loopStart: 0, loopEnd: 0, connect() {}, playbackRate: new Param(1),
         start(when, offset) { log.ev.push({ type: "start", kind: this.buffer && this.buffer.kind, loop: this.loop, when: when === undefined ? performance.now() / 1000 : when, offset: offset || 0, at: performance.now() / 1000 }); },
@@ -177,9 +177,12 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
       const fin = await A.page.evaluate(() => { const b = __KJ.data.rules.bgm; return { fade: b.fade_in_sec, song: b.gain.song }; });
       const ramp = ev.find((e) => e.type === "ramp" && e.owner === "gain" && Math.abs(e.v - fin.song) < 1e-9);
       assert.ok(ramp, "曲の音量を上げる予約（0→" + fin.song + "）");
-      assert.ok(Math.abs(ramp.t - (song.when + fin.fade)) < 0.1, `フェードインは曲の鳴り出しから ${fin.fade} 秒（${(ramp.t - song.when).toFixed(3)}）`);
-      const zero = ev.find((e) => e.type === "param" && e.owner === "gain" && e.v === 0 && Math.abs(e.t - song.when) < 0.1);
-      assert.ok(zero, "鳴り出しの音量は 0");
+      assert.ok(Math.abs(ramp.t - (gameStart + fin.fade)) < 0.1, `フェードインは曲が鳴り出す所（試合の始まり）から ${fin.fade} 秒（${(ramp.t - gameStart).toFixed(3)}）。録音の頭からではない`);
+      const zero = ev.find((e) => e.type === "param" && e.owner === "gain" && e.v === 0 && Math.abs(e.t - gameStart) < 0.1);
+      assert.ok(zero, "曲が鳴り出す所までは音量 0、そこから上げる");
+      const needleGain = await A.page.evaluate(() => __KJ.data.rules.bgm.gain.needle);
+      assert.ok(ev.some((e) => e.type === "gainval" && e.v === needleGain), "針の音の音量は rules から Web Audio に渡る（" + needleGain + "）");
+      assert.ok(needleGain <= 1.4, "針の音は元の最大 −3.4dB が割れない上限（約1.4）まで");
       assert.deepEqual(A.errors, []);
       await A.ctx.close();
     });
