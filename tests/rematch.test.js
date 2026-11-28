@@ -161,3 +161,119 @@ test("KJ-141 ログの頭に「この相手と ○戦目」（合言葉の部屋
   assert.doesNotMatch(mk({ id: "m-test-1", role: "host", startAt: 100, round: 0 }).logText(), /この相手と/);
   assert.doesNotMatch(mk({ id: "m-test-1", role: "host", startAt: 100, round: 1.5 }).logText(), /この相手と/);
 });
+
+// ---------- KJ-158：待っているあいだの ping・黙って閉じた相手に気づく ----------
+// 時計は差し替える（t は秒）。pingSec 8・goneSec 25 は試合中と同じ（K.MATCH_PING_SEC・K.MATCH_GONE_SEC）
+function clocked(opts = {}) {
+  const clock = { t: 1000 };
+  const now = () => clock.t;
+  const claims = K.memoryClaims({ now: () => 7000 });
+  const starts = { host: [], guest: [] }, changes = { host: 0, guest: 0 };
+  const mk = (role) => K.createRematch(claims, { matchId: "m-aaaaaaaaaaaaaaaa", role, rand: K.seededRand(role === "host" ? 7 : 8), timeoutSec: 0.2, now,
+    onGo: (x) => starts[role].push(x), onChange: () => { changes[role]++; }, ...(opts[role] || {}) });
+  return { clock, claims, starts, changes, A: mk("host"), B: mk("guest") };
+}
+
+test("KJ-158 数は試合中と同じ（ping 8秒・抜けた扱い 25秒）", () => {
+  assert.equal(K.MATCH_PING_SEC, 8);
+  assert.equal(K.MATCH_GONE_SEC, 25);
+});
+
+test("KJ-158 待っているあいだも ping を8秒ごとに送る（同じ秒の中では二度送らない・行は 'event' の type ping だけ）", async () => {
+  const { clock, claims, A } = clocked();
+  await A.pump(false); await settle();
+  assert.equal(events(claims, "ping").length, 0, "始めてすぐは送らない");
+  clock.t += 7.9; await A.pump(false); await settle();
+  assert.equal(events(claims, "ping").length, 0);
+  clock.t += 0.2; await A.pump(false); await A.pump(false); await settle();
+  assert.equal(events(claims, "ping").length, 1, "8秒たったら1つ");
+  clock.t += 8; await A.pump(false); await settle();
+  const pings = events(claims, "ping");
+  assert.equal(pings.length, 2);
+  assert.equal(new Set(pings.map((r) => r.key)).size, 2, "行の key は毎回ちがう");
+  assert.ok(pings.every((r) => r.player === "host" && r.kind === "event"));
+});
+
+test("KJ-158 相手の行が25秒届かなければ「相手が抜けた」と同じ扱い。届けば戻る", async () => {
+  const { clock, changes, claims, A } = clocked();
+  assert.equal(A.oppGone(), false);
+  clock.t += 25; await A.pump(false);
+  assert.equal(A.oppGone(), false, "25秒ちょうどはまだ（試合中の決まりと同じ：25秒を超えたら）");
+  clock.t += 0.5; await A.pump(false);
+  assert.equal(A.oppGone(), true);
+  assert.equal(changes.host, 1, "画面へ知らせる（一度だけ）");
+  await A.pump(false); assert.equal(changes.host, 1);
+  claims.insert({ match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "guest-x-rp0", player: "guest", payload: { type: "ping" } });
+  await settle();
+  assert.equal(A.oppGone(), false, "ping が届けば戻る");
+});
+
+test("KJ-158 相手の ping が来ているあいだは抜けた扱いにならない", async () => {
+  const { clock, A, B } = clocked();
+  for (let i = 0; i < 6; i++) { clock.t += 10; await A.pump(false); await B.pump(false); await settle(); }
+  assert.equal(A.oppGone(), false); assert.equal(B.oppGone(), false);
+});
+
+test("KJ-158 片方がもう一度を押して黙って閉じた→もう片方が押しても、25秒たっていれば始まらず again も入れない", async () => {
+  const { clock, claims, starts, A, B } = clocked();
+  await A.again(); await settle(); // 作った側が押して、そのまま閉じた（以後 pump も ping も無い）
+  clock.t += 26; await B.pump(false);
+  assert.equal(B.oppGone(), true);
+  await B.again(); await settle();
+  assert.equal(events(claims, "go").length, 0, "go は入らない");
+  assert.equal(events(claims, "again").filter((r) => r.player === "guest").length, 0, "again も入れない");
+  assert.deepEqual(starts, { host: [], guest: [] });
+});
+
+test("KJ-158 抜けたあとに go が来ても始めない（抜けた行のあと／ping が途絶えたあと）", async () => {
+  const goRow = { match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "host-go", player: "host", payload: { type: "go", next: "m-bbbbbbbbbbbbbbbb" }, created_at: 7000 };
+  { // 抜けた行のあと
+    const { claims, starts, A, B } = clocked();
+    await B.again(); await settle();
+    claims.insert({ match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "host-leave2", player: "host", payload: { type: "leave" } }); await settle();
+    assert.equal(B.oppLeft, true);
+    assert.equal(B.onRow(goRow), false);
+    assert.deepEqual(starts.guest, []);
+  }
+  { // ping が25秒途絶えたあと
+    const { clock, starts, B } = clocked();
+    await B.again(); await settle();
+    clock.t += 30; await B.pump(false);
+    assert.equal(B.onRow(goRow), false, "go は無視");
+    assert.deepEqual(starts.guest, []);
+    assert.equal(B.oppGone(), true, "go の行では戻らない");
+  }
+  { // 生きていれば今まで通り始まる
+    const { starts, B } = clocked();
+    await B.again(); await settle();
+    assert.equal(B.onRow(goRow), true);
+    assert.equal(starts.guest.length, 1);
+  }
+});
+
+test("KJ-158 作った側も、相手が抜けた扱いなら go を入れない", async () => {
+  const { clock, claims, A } = clocked();
+  await A.again(); await settle();
+  clock.t += 30; await A.pump(false);
+  claims.insert({ match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "guest-again", player: "guest", payload: { type: "again" } }); await settle();
+  // again の行は相手の行＝戻ってきたので go を入れてよい
+  assert.equal(A.oppGone(), false);
+  const B2 = clocked();
+  await B2.A.again(); await settle();
+  B2.clock.t += 30; await B2.A.pump(false);
+  B2.A.oppAgain = true; await B2.A.pump(true); await settle();
+  assert.equal(events(B2.claims, "go").length, 0, "抜けた扱いのあいだは go を入れない");
+});
+
+test("KJ-158 ページを閉じるときに送る行（leaveRow）は、leave の行と同じ形（key・player・payload）", () => {
+  const { A, B } = clocked();
+  assert.deepEqual(A.leaveRow(), { match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "host-leave2", player: "host", payload: { type: "leave" } });
+  assert.equal(B.leaveRow().key, "guest-leave2");
+});
+
+test("KJ-158 試合中のつなぎの leaveRow も leave と同じ key・形（keepalive で送る用）", async () => {
+  const claims = K.memoryClaims({ now: () => 7000 });
+  const g = K.createGame(D, T, { now: () => 5000, date: () => new Date(2026, 10, 22, 21, 0, 0), match: { id: "m-aaaaaaaaaaaaaaaa", role: "host", startAt: 5000 }, headline: false });
+  const c = K.createMatchClient(g, claims, { nonce: "hx" });
+  assert.deepEqual(c.leaveRow(), { match_id: "m-aaaaaaaaaaaaaaaa", kind: "event", key: "host-hx-leave", player: "host", payload: { type: "leave" } });
+});
