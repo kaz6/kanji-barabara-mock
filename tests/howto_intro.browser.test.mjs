@@ -224,6 +224,15 @@ test("3行：合言葉の部屋では、二人の始まりがそろう。とば�
     assert.equal(await visible(A.page, "#count"), false); assert.equal(await visible(B.page, "#count"), false);
     await shot(B.page, "room-intro");
     // B がすぐとばす：3行は消えて「相手を待っています」。数え下げは出ない
+    const noiseStops = () => A.page.evaluate(() => window.__audio.ev.filter((e) => e.type === "stop" && e.kind === "noise").length);
+    assert.ok((await A.page.evaluate(() => window.__audio.ev.filter((e) => e.type === "start" && e.kind === "noise").length)) >= 1, "作った側は画面を触ったのでノイズの輪が鳴っている");
+    assert.equal(await noiseStops(), 0, "部屋の3行のあいだもノイズの輪を止めない");
+    await A.page.click("#introLines"); // 画面を触っても止まらない
+    await A.page.waitForTimeout(500);
+    assert.equal(await noiseStops(), 0, "触っても止まらない");
+    await A.page.click("#introSkip"); // とばしたあと（「相手を待っています」のあいだ）も止まらない
+    await A.page.waitForTimeout(500);
+    assert.equal(await noiseStops(), 0, "とばしても数え下げまで止まらない");
     await B.page.click("#introSkip");
     assert.equal(await visible(B.page, "#introLines"), false);
     assert.equal(await visible(B.page, "#introWait"), true);
@@ -231,8 +240,10 @@ test("3行：合言葉の部屋では、二人の始まりがそろう。とば�
     await shot(B.page, "room-wait");
     await B.page.waitForTimeout(1500);
     assert.equal(await visible(B.page, "#count"), false, "とばしても数え下げは早まらない");
-    assert.equal(await visible(A.page, "#intro"), true, "A はまだ3行");
+    assert.equal(await visible(A.page, "#intro"), true, "A は3行の画面のまま（とばして待っている）");
     for (const P of [A, B]) await P.page.waitForSelector("#count:not([hidden])", { timeout: 9000 });
+    const needSong = (await A.page.evaluate(() => window.__audio.ev.filter((e) => e.type === "start" && e.kind !== "noise").map((e) => e.kind)));
+    assert.deepEqual(needSong, ["needle", "song"], "「参」で針の音と曲");
     const dt = (Date.now() - t0) / 1000;
     assert.ok(dt > 3.5, `数え下げは3行のあと（${dt}）`);
     for (const P of [A, B]) await P.page.waitForSelector("#count", { state: "hidden", timeout: 8000 });

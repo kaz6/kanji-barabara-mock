@@ -357,6 +357,7 @@ function bgmUnlock(){
 function bgmGainNode(c,v){const g=c.createGain();g.gain.value=v;g.connect(c.destination);return g}
 // はじめる前の画面にいて、曲が入で、音が読み込めているなら、ノイズの輪を流す。そうでなければ止める
 function bgmSetupSync(){
+  if(keepNoise)return;
   const want=bgmOn&&BGM.ctx&&BGM.buf.noise&&!$("setup").hidden&&!G&&!countTok;
   if(want&&!BGM.noise){
     const c=BGM.ctx,g=bgmGainNode(c,0),src=c.createBufferSource();
@@ -406,7 +407,7 @@ function bgmWatch(){
 // 遊び方の3行（KJ-151）：数え下げの前に、rules の intro.sec 秒だけ出す。とばせる。出すのは数え下げと同じ条件（countOn：チュートリアル・webdriver では出さない）
 //   CPU 戦・ひとり：とばすとすぐ数え下げへ。合言葉の部屋：二人の始まりの時刻はそろえたまま（始まりを intro.sec ぶん後ろへ）。とばしても3行が消えて「相手を待っています」になるだけで、始まりは早まらない
 let introTok=0;
-let keepNoise=false; // 部屋の3行のあいだ、ノイズの輪を止めない（showScreen が止めるのを見送る。針の音の時刻に bgmGo が消す）
+let keepNoise=false; // 部屋の3行が出ているあいだ true：ノイズの輪を止めない（showScreen・bgmSetupSync が止めるのを見送る。針の音の時刻に bgmGo が消す）
 const introCfg=()=>{const c=countOn()&&D.rules&&D.rules.intro;return c&&c.sec>0?c:null};
 function runIntro(startAt,sec,room,done){
   const tok=++countSeq;introTok=tok;
@@ -415,7 +416,7 @@ function runIntro(startAt,sec,room,done){
   const ol=$("introLines");ol.textContent="";
   [STR.t("intro1"),STR.t("intro2"),STR.t("intro3",D.rules.win.score)].forEach(x=>{const li=document.createElement("li");li.textContent=x;ol.appendChild(li)});
   ol.hidden=false;$("introSkip").hidden=false;$("introWait").hidden=true;$("intro").hidden=false;
-  const close=()=>{$("intro").hidden=true;introTok=0;for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=false}};
+  const close=()=>{keepNoise=false;$("intro").hidden=true;introTok=0;for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=false}};
   const finish=()=>{if(introTok!==tok)return;close();done()};
   $("introSkip").onclick=()=>{
     if(introTok!==tok)return;
@@ -431,6 +432,7 @@ function runIntro(startAt,sec,room,done){
   tick();
 }
 function cancelIntro(){
+  keepNoise=false;
   if(!introTok)return;introTok=0;$("intro").hidden=true;
   for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=false}
 }
@@ -441,7 +443,7 @@ function runCount(startAt,tl,done){
   try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
   document.documentElement.classList.add("counting");
   $("count").hidden=false;
-  bgmGo(plan);
+  if(!bgmGo(plan))bgmNoiseStop(plan.needleAt); // 曲が読めていないときも、部屋で持ち越したノイズの輪は針の音の時刻に消す
   let shown=-1;
   const tick=()=>{
     if(countTok!==tok)return;
@@ -987,7 +989,7 @@ function beginRoom(startRow){
   row=[];lastTried="";hideNope();
   showMsg(rm.role==="guest"?STR.t("roomHostSet",STR.tr(K.levelShort(rm.level)),STR.timeLabel(rm.timeLimit)):"");
   $("bCopyEnd").hidden=$("bShareEnd").hidden=true;hideChoices();setRoomMsg("");
-  buildHowto();keepNoise=!!ic;showScreen(true);keepNoise=false;render();
+  buildHowto();keepNoise=!!ic;showScreen(true);render();
   if(cnt){if(ic)runIntro(t00,introSec,true,()=>runCount(startAt0,rm.timeLimit,()=>render()));else runCount(startAt0,rm.timeLimit,()=>render())}
 }
 
