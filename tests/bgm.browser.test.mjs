@@ -96,6 +96,8 @@ const SHOTS = process.env.KJ_SHOT_BGM;
 const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); };
 const audio = (page) => page.evaluate(() => window.__audio.ev);
 const loaded = (page) => page.waitForFunction(() => window.__audio && window.__audio.ev.length >= 0 && document.readyState === "complete").then(() => page.waitForTimeout(400));
+// KJ-151：はじめるの次に遊び方の3行が出る。数え下げの試験は、とばしてから数える（3行そのものは tests/howto_intro.browser.test.mjs）
+const startNow = async (page) => { await page.click("#start"); await page.click("#introSkip"); };
 const countChar = (page) => page.evaluate(() => (document.getElementById("count").hidden ? "" : document.getElementById("countChar").textContent));
 
 test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の時刻（CPU戦）", { skip }, async (t) => {
@@ -105,7 +107,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
     await t.test("はじめるを押すと、画面いっぱいに 参→弐→壱 が1秒ずつ。そのあいだ試合は無く（時計は動かない）、数え終えると試合が始まる", async () => {
       const A = await open(browser, base); await loaded(A.page);
       assert.equal(await A.page.evaluate(() => __KJ.game), null);
-      await A.page.click("#start");
+      await startNow(A.page);
       const t0 = Date.now(), seen = [];
       while (Date.now() - t0 < 3600) {
         const c = await countChar(A.page); if (c && seen[seen.length - 1] !== c) seen.push(c);
@@ -128,7 +130,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
     await t.test("数え下げの字は押せない紙の地で画面を覆い、墨・Zen の太字。375×667 と 320px で収まる", async () => {
       for (const vp of [{ width: 375, height: 667 }, { width: 320, height: 640 }]) {
         const A = await open(browser, base, { vp }); await loaded(A.page);
-        await A.page.click("#start");
+        await startNow(A.page);
         await A.page.waitForSelector("#count:not([hidden])");
         const r = await A.page.evaluate(() => {
           const c = document.getElementById("count"), s = document.getElementById("countChar"), cs = getComputedStyle(s), b = s.getBoundingClientRect();
@@ -148,7 +150,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
 
     await t.test("針の音は「参」と同時・曲は元の録音を頭から。曲が鳴り出す所（元の約2.3秒）が試合の始まりに重なる（ずれ 0.1 秒以内）", async () => {
       const A = await open(browser, base); await loaded(A.page);
-      await A.page.click("#start");
+      await startNow(A.page);
       await A.page.waitForFunction(() => __KJ.game && __KJ.game.elapsed() >= 0, null, { timeout: 8000 });
       const ev = await audio(A.page);
       const starts = ev.filter((e) => e.type === "start" && e.kind !== "noise");
@@ -181,7 +183,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
       assert.equal(n[0].loop, true);
       await A.page.click("#bLang"); await A.page.waitForTimeout(300);
       assert.equal((await audio(A.page)).filter((e) => e.type === "start" && e.kind === "noise").length, 1, "触るたびに増えない");
-      await A.page.click("#start");
+      await startNow(A.page);
       await A.page.waitForTimeout(500);
       const ev = await audio(A.page);
       assert.ok(ev.some((e) => e.type === "stop" && e.kind === "noise"), "針の音のあとノイズは止まる");
@@ -191,7 +193,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
     await t.test("試合が終わる（G.over）と、曲を1秒ほどで小さくして止める。「設定を変える」でも止まる", async () => {
       for (const how of ["over", "setup"]) {
         const A = await open(browser, base); await loaded(A.page);
-        await A.page.click("#start");
+        await startNow(A.page);
         await A.page.waitForFunction(() => __KJ.game && __KJ.game.elapsed() >= 0.3, null, { timeout: 8000 });
         const before = (await audio(A.page)).length;
         if (how === "over") await A.page.evaluate(() => { __KJ.game.over = true; });
@@ -209,7 +211,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
 
     await t.test("試合の途中で「もう一度」：前の曲は止まり（二重に鳴らない）、数え下げのあと新しい曲。数え下げ中にもう一度押しても、数え下げは1本だけ（キーボードでも）", async () => {
       const A = await open(browser, base); await loaded(A.page);
-      await A.page.click("#start");
+      await startNow(A.page);
       await A.page.waitForFunction(() => __KJ.game && __KJ.game.elapsed() >= 0.2, null, { timeout: 8000 });
       const songs = async () => (await audio(A.page)).filter((e) => e.type === "start" && e.kind === "song").length;
       assert.equal(await songs(), 1);
@@ -234,7 +236,7 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
       assert.equal(await A.page.locator('#bgm input[value="1"]').isChecked(), true, "初期は入");
       await A.page.check('#bgm input[value="0"]');
       assert.equal(await A.page.evaluate(() => localStorage.getItem("kj-bgm")), "0");
-      await A.page.click("#start");
+      await startNow(A.page);
       await A.page.waitForSelector("#count:not([hidden])");
       assert.equal(await countChar(A.page), "参", "切でも数え下げの字は出る");
       await A.page.waitForFunction(() => __KJ.game, null, { timeout: 8000 });
@@ -275,7 +277,7 @@ test("曲：合言葉の部屋で、二人の数え下げが同じ時刻に終�
     const code = (await A.page.textContent("#roomShow")).trim();
     const B = await open(browser, base + "?room=" + code, { handler, pre: "window.__KJ_POLL_MS = 150;" }); // KJ-149：リンクで開くと押さなくても入る
     await loaded(A.page); await loaded(B.page);
-    for (const P of [A, B]) await P.page.waitForSelector("#count:not([hidden])", { timeout: 8000 });
+    for (const P of [A, B]) await P.page.waitForSelector("#count:not([hidden])", { timeout: 14000 }); // 3行（intro.sec）のあと
     await shot(B.page, "room-count");
     const chars = [];
     for (const P of [A, B]) chars.push(await countChar(P.page));

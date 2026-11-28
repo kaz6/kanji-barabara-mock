@@ -148,6 +148,7 @@
 </main>
 <div id="emStamps" role="status" aria-live="polite"><div class="emstamp" id="emMe"></div><div class="emstamp" id="emOpp"></div></div><!-- KJ-142：エモートの判子。押せない（pointer-events: none） -->
 <div id="nope" role="status" aria-live="polite"><div class="no-ic" aria-hidden="true">否</div><div class="no-why" id="nopeWhy"></div></div>
+<div id="intro" hidden role="dialog" aria-modal="true" data-t-aria="introAria"><ol id="introLines"></ol><button type="button" id="introSkip" data-t="introSkip"></button><p id="introWait" hidden data-t="rematchWait"></p></div><!-- KJ-151：試合の前の遊び方の3行（数え下げの前。とばせる。秒は rules の intro.sec） -->
 <div id="count" hidden aria-hidden="true"><span id="countChar"></span></div><!-- KJ-133：はじまりの数え下げ（参・弐・壱。1秒ずつ）。画面いっぱいを紙の地で覆い、押せない -->
 <div id="fx"><div class="who" id="fxWho"></div><div id="fxChars" style="display:flex;gap:2vw"></div></div>
 
@@ -319,7 +320,7 @@ const playMode=()=>K.readOpponent(D,opponent).mode; // cpu／room
 function tablesFor(lv){return TABLES[lv]||(TABLES[lv]=K.makeTables(D,lv))}
 function showCounts(){$("setupInfo").textContent=STR.t("counts",T.CHARS.size,T.WORDS.size,STR.tr(K.levelLabel(T.level)))}
 // 画面は2つ：はじめる前の画面と、遊ぶ画面。「もう一度」は同じ設定ですぐ始まる。「設定を変える」で前の画面へ戻る
-function showScreen(playing){hideEmotes();syncFace();closeEnd();$("setup").hidden=playing;$("game").hidden=!playing;document.body.classList.toggle("playing",playing);if(playing)bgmNoiseStop(0);else{cancelCount();bgmSongStop();bgmSetupSync()}}
+function showScreen(playing){hideEmotes();syncFace();closeEnd();$("setup").hidden=playing;$("game").hidden=!playing;document.body.classList.toggle("playing",playing);if(playing){if(!keepNoise)bgmNoiseStop(0)}else{cancelCount();bgmSongStop();bgmSetupSync()}}
 // ---------- 試合の曲と針の音・はじまりの数え下げ（KJ-133・D-131・D-133） ----------
 // はじめる前：ノイズの輪を小さく流す（最初に画面を触ったときから。スマホは触る前に音を鳴らせない）→「参」で針の音→「弐」「壱」→「壱」が消えて試合が始まる瞬間に、曲が鳴り出す。
 // 曲は元の録音を頭（針のノイズ）から鳴らし、曲が鳴り出す所（rules.bgm.onset_sec）が試合の始まりに重なる。終わったら頭に戻って鳴らし直す。最後の1分は少し速く。試合が終わったら1秒ほどで小さくして止める。
@@ -356,6 +357,7 @@ function bgmUnlock(){
 function bgmGainNode(c,v){const g=c.createGain();g.gain.value=v;g.connect(c.destination);return g}
 // はじめる前の画面にいて、曲が入で、音が読み込めているなら、ノイズの輪を流す。そうでなければ止める
 function bgmSetupSync(){
+  if(keepNoise)return;
   const want=bgmOn&&BGM.ctx&&BGM.buf.noise&&!$("setup").hidden&&!G&&!countTok;
   if(want&&!BGM.noise){
     const c=BGM.ctx,g=bgmGainNode(c,0),src=c.createBufferSource();
@@ -402,6 +404,38 @@ function bgmWatch(){
   if(!s.game){if(G&&!G.over&&!countTok)s.game=G;return}
   if(!G||G.over||G!==s.game)bgmSongStop();
 }
+// 遊び方の3行（KJ-151）：数え下げの前に、rules の intro.sec 秒だけ出す。とばせる。出すのは数え下げと同じ条件（countOn：チュートリアル・webdriver では出さない）
+//   CPU 戦・ひとり：とばすとすぐ数え下げへ。合言葉の部屋：二人の始まりの時刻はそろえたまま（始まりを intro.sec ぶん後ろへ）。とばしても3行が消えて「相手を待っています」になるだけで、始まりは早まらない
+let introTok=0;
+let keepNoise=false; // 部屋の3行が出ているあいだ true：ノイズの輪を止めない（showScreen・bgmSetupSync が止めるのを見送る。針の音の時刻に bgmGo が消す）
+const introCfg=()=>{const c=countOn()&&D.rules&&D.rules.intro;return c&&c.sec>0?c:null};
+function runIntro(startAt,sec,room,done){
+  const tok=++countSeq;introTok=tok;
+  for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=true}
+  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
+  const ol=$("introLines");ol.textContent="";
+  [STR.t("intro1"),STR.t("intro2"),STR.t("intro3",D.rules.win.score)].forEach(x=>{const li=document.createElement("li");li.textContent=x;ol.appendChild(li)});
+  ol.hidden=false;$("introSkip").hidden=false;$("introWait").hidden=true;$("intro").hidden=false;
+  const close=()=>{keepNoise=false;$("intro").hidden=true;introTok=0;for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=false}};
+  const finish=()=>{if(introTok!==tok)return;close();done()};
+  $("introSkip").onclick=()=>{
+    if(introTok!==tok)return;
+    if(!room){finish();return}
+    ol.hidden=true;$("introSkip").hidden=true;$("introWait").hidden=false; // 部屋：始まりは早まらない
+  };
+  const tick=()=>{
+    if(introTok!==tok)return;
+    const left=startAt+sec-clock();
+    if(left<=0){finish();return}
+    setTimeout(tick,Math.max(10,left*1000+5));
+  };
+  tick();
+}
+function cancelIntro(){
+  keepNoise=false;
+  if(!introTok)return;introTok=0;$("intro").hidden=true;
+  for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=false}
+}
 // 数え下げ：startAt（画面の時計）から step 秒ずつ 参・弐・壱。数え終えたら done。countTok が変わった（やめた）ら出ない
 function runCount(startAt,tl,done){
   const cfg=bgmCfg(),tok=++countSeq,plan=K.bgmPlan(D.rules,startAt,tl);countTok=tok;
@@ -409,7 +443,7 @@ function runCount(startAt,tl,done){
   try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
   document.documentElement.classList.add("counting");
   $("count").hidden=false;
-  bgmGo(plan);
+  if(!bgmGo(plan))bgmNoiseStop(plan.needleAt); // 曲が読めていないときも、部屋で持ち越したノイズの輪は針の音の時刻に消す
   let shown=-1;
   const tick=()=>{
     if(countTok!==tok)return;
@@ -420,7 +454,8 @@ function runCount(startAt,tl,done){
   };
   tick();
 }
-function cancelCount(){ // 数え下げをやめる：予約した針の音・曲も止める
+function cancelCount(){ // 数え下げをやめる：予約した針の音・曲も止める（遊び方の3行も）
+  cancelIntro();
   if(!countTok)return;countTok=0;$("count").hidden=true;document.documentElement.classList.remove("counting");
   for(const id of COUNT_LOCK){const e=$(id);if(e)e.inert=false}
   for(const s of BGM.pend||[]){try{s.stop(0)}catch(e){}}
@@ -428,12 +463,13 @@ function cancelCount(){ // 数え下げをやめる：予約した針の音・�
 }
 ["pointerdown","keydown","touchend"].forEach(ev=>document.addEventListener(ev,()=>bgmUnlock(),{capture:true,passive:true}));
 function start(){
-  if(countTok)return; // 数え下げのあいだの「はじめる」「もう一度」（Enter のくり返しなど）は無視
+  if(countTok||introTok)return; // 3行・数え下げのあいだの「はじめる」「もう一度」（Enter のくり返しなど）は無視
   clearTimeout(cpuTimer);
   sendAbandoned();
   leaveRoom();leaveTutorial();bgmSongStop();cancelCount();
   if(countOn()){if(G&&!G.over)G.over=true; // 前の試合は捨てた（ログは送った）。数え下げのあいだに時間切れで二重に終わらない
-    const t0=clock();runCount(t0,timeLimit,()=>begin());return} // 数えたあとに試合を作る（数え下げのあいだ時計は動かない）
+    const t0=clock(),ic=introCfg(),go=t=>runCount(t,timeLimit,()=>begin());
+    if(ic)runIntro(t0,ic.sec,false,()=>go(clock()));else go(t0);return} // 数えたあとに試合を作る（数え下げのあいだ時計は動かない）
   begin();
 }
 function begin(){
@@ -941,7 +977,8 @@ function beginRoom(startRow){
   const rm=ROOM;if(!rm||!rm.matchId||MC)return;
   if(!RS)RS={tally:K.tallyNew(),round:0};RS.round++; // 同じ部屋で何戦目か（KJ-141）
   clearTimeout(cpuTimer);sendAbandoned();leaveTutorial();
-  const startAt0=K.roomStartAt(startRow.created_at,Date.now()/1000,clock());
+  const t00=K.roomStartAt(startRow.created_at,Date.now()/1000,clock());
+  const ic=introCfg(),introSec=ic?ic.sec:0,startAt0=t00+introSec; // 3行のぶんだけ数え下げを後ろへ（二人とも 'start' 行の時刻が同じなので、そろう）
   const cnt=countOn(),plan=cnt?K.bgmPlan(D.rules,startAt0,rm.timeLimit):null,startAt=cnt?plan.goAt:startAt0; // 数え下げのぶん、試合の始まりを後ろへ（二人とも 'start' 行の時刻が同じなので、同じ時刻に始まる）
   cancelCount();
   T=tablesFor(rm.level);
@@ -952,8 +989,8 @@ function beginRoom(startRow){
   row=[];lastTried="";hideNope();
   showMsg(rm.role==="guest"?STR.t("roomHostSet",STR.tr(K.levelShort(rm.level)),STR.timeLabel(rm.timeLimit)):"");
   $("bCopyEnd").hidden=$("bShareEnd").hidden=true;hideChoices();setRoomMsg("");
-  buildHowto();showScreen(true);render();
-  if(cnt)runCount(startAt0,rm.timeLimit,()=>render());
+  buildHowto();keepNoise=!!ic;showScreen(true);render();
+  if(cnt){if(ic)runIntro(t00,introSec,true,()=>runCount(startAt0,rm.timeLimit,()=>render()));else runCount(startAt0,rm.timeLimit,()=>render())}
 }
 
 // ---------- エモート（KJ-142）：合言葉の部屋の試合中だけ。言葉は js/strings.js の EMOTES・数値は rules の emote ----------
