@@ -78,6 +78,8 @@
   </section>
 
   <section class="table">
+  <!-- 號外の見出し（KJ-156）：卓のいちばん上に1行。黒地に白抜きの「號外」の札＋見出しの語＋替わるまでの細い線のゲージ（墨）。放った人は点が倍。合言葉の部屋の guest は host の見出しが届くまで空。チュートリアル・端末のテストでは出さない。数は rules の headline -->
+  <div class="gougai" id="gougai" role="status" hidden data-t-aria="gougaiAria"><span class="ggtag" data-t="gougaiTag"></span><b class="ggword" id="ggWord"></b><span class="ggen" id="ggEn"></span><span class="ggbar" aria-hidden="true"><i id="ggBar"></i></span></div>
   <div class="takesline"><span class="takes" id="takes"></span></div>
   <section class="side fieldside" id="fieldSide">
     <div class="side-head"><b>山札</b><span class="takeshort" id="takeShort"></span></div>
@@ -475,7 +477,7 @@ function start(){
 }
 function begin(){
   T=tablesFor(level);buildHowto();
-  G=K.createGame(D,T,{now:clock,opponent,timeLimit});
+  G=K.createGame(D,T,{now:clock,opponent,timeLimit,headline:headlineOn()});
   LASTEND=null;
   countIssue();
   row=[];lastTried="";vibSpecial=false;hideNope();
@@ -984,7 +986,7 @@ function beginRoom(startRow){
   cancelCount();
   T=tablesFor(rm.level);
   LASTEND=null;
-  G=K.createGame(D,T,{now:clock,timeLimit:rm.timeLimit,match:{id:rm.matchId,role:rm.role,startAt,entry:rm.entry,round:RS.round}});
+  G=K.createGame(D,T,{now:clock,timeLimit:rm.timeLimit,headline:headlineOn(),match:{id:rm.matchId,role:rm.role,startAt,entry:rm.entry,round:RS.round}});
   MC=K.createMatchClient(G,CLAIMS,{rand:cryptoRand,emoteWords:STR.EMOTES,onEmote:showEmote});
   countIssue();
   row=[];lastTried="";hideNope();
@@ -1464,7 +1466,7 @@ function render(){
   });
   const w=T.WORDS.get(s.text),info=$("info");
   const rev=s.reversed?` <span class="rev">${STR.t("noteRev")}</span>`:"";
-  const pts=s.rl.ok?` <span class="pts">${K.scoreOf(D,T,s.text).pts}${STR.t("notePts")}</span>`:"";
+  const pts=s.rl.ok?` <span class="pts">${G.scoreFor(s.text).pts}${STR.t("notePts")}</span>`:""; // 見出しの語なら倍の点（KJ-156）
   const LG0=STR.getLang(),why0=s.rl.ok?"":` <span class="no">${STR.t("noteParen",noteWhy(s.rl.why))}</span>`;
   if(s.text)lastRel=null; // 次に札を選んだら、放った語の読みは消す（KJ-130）
   const cLine=LG0==="en"&&s.rc.length===1&&[...s.text].length===1?K.charReadingLine(D,s.text):null; // English：字の札は「日 · nichi, jitsu / hi, bi · day, sun」（KJ-130）
@@ -1484,6 +1486,7 @@ function render(){
   if(jn)info.innerHTML=`<span class="l1">${radEl}<span class="joinnote">${rad?"　":""}${jn}</span></span>`+info.innerHTML; // 1行目の意味の後ろに続ける（情報の欄は2行のまま）
   else if(rad)info.innerHTML=radEl+info.innerHTML;
   renderReleased();
+  renderGougai();
   renderOps();
   playHits(); // 食らいの演出（KJ-081）。札を作り直したあとに出す
 }
@@ -1500,6 +1503,7 @@ function press(id,op,name,run){
   else if(TUT&&r&&r.ok){TUT.advance(op);afterChange()}
 }
 function renderOps(){
+  renderGougai(); // 見出しの語・ゲージ（guest は host の見出しが届いたとき。KJ-156）
   const s=rowState(),lc=lastCard(),one=lc?lc.c:null,me=G.me,live=!G.over&&!G.locked(G.me); // 放ったあと、場から取りきるまでは、ほかのボタンは全部押せない（KJ-039）
   const fit1=G.fits(me,row,1),lid=lc?[lc.id]:[],fitL=n=>G.fits(me,lid,n); // 1枚に効く操作の空きは、最後に選んだ札で見る（KJ-054）
   const cds=[["割る","split"],["反転","invert"],["巡り","cycle"],["同音","homophone"]].map(([n,k])=>cdText(G.cpu,k)&&`${n} ${cdText(G.cpu,k)}`).filter(Boolean);
@@ -1569,6 +1573,24 @@ function buildHowto(){
   $("lead").textContent=STR.TEXT.lead(R.win.score,(TL||R.win.time_limit_sec)/60);
   $("leadEn").textContent=STR.TEXT.leadEn(R.win.score,(TL||R.win.time_limit_sec)/60);
   $("howto").innerHTML=STR.howto({R,min:(TL||R.win.time_limit_sec)/60,levelLabel:STR.tr(K.levelLabel(T.level)),chars:T.CHARS.size,words:T.WORDS.size,cycles:T.CYCLES.map(c=>c.name),radKeys:Object.keys(D.radical_forms.left),radVals:Object.values(D.radical_forms.left)}).map(x=>`<li>${x}</li>`).join(""); // 文は js/strings.js の HOWTO（ja・en。KJ-127）
+}
+// 號外の見出し（KJ-156）。何度呼んでもよい（語が変わったときだけ書き換え、ゲージは毎回）。端末のテスト（webdriver）では出さない（window.__KJ_HEADLINE_FORCE で出す）
+const headlineOn=()=>!navigator.webdriver||!!window.__KJ_HEADLINE_FORCE;
+let ggWord=null;
+function renderGougai(){
+  const el=$("gougai");if(!el)return;
+  const on=!!(G&&G.headlineOn&&!TUT&&!G.over);
+  el.hidden=!on;
+  if(!on){ggWord=null;return}
+  const h=G.headline,w=h?h.word:"",lg=STR.getLang()+"|"+w;
+  if(lg!==ggWord){
+    ggWord=lg;
+    $("ggWord").textContent=w; // 届くまでは空
+    const e=w&&STR.getLang()==="en"?T.WORDS.get(w):null;
+    $("ggEn").textContent=e&&e.en&&e.en.length?e.en[0]:""; // English のときだけ、英語の意味を小さく添える（仮）
+    el.classList.toggle("wait",!w);
+  }
+  $("ggBar").style.transform=`scaleX(${G.headlineFrac().toFixed(3)})`;
 }
 let roomBusy=false;
 function pump(){

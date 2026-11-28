@@ -100,6 +100,7 @@
     take: "山札ヨリ{cards}ヲ取ル。",
     takeOpp: "相手ノ放チヨリ{cards}ヲ取ル。", // KJ-150：相手の放った字から取ったぶん（仮）
     sep: "・",
+    headline: "號外！{word}ヲ放ツ（倍）。", // KJ-156：見出しの語を放ったとき（仮。放った語は漢字のまま。点・字数の文がこの後ろに続く）
     face: "明朝体！札ノ字ガ明朝ニ", // 明朝体を放ったとき（KJ-131。仮）。戦況の欄に1行。試合のログには core.js が別に1行書く
   });
   // 戦果の共有の文（KJ-108。作者「共有機能って入れれる？ 合言葉の共有と、戦果の共有。」。文は新聞の見出し風・仮。作者が直す。ここ1か所）。字は js/core.js の K.shareResultText が組む。
@@ -175,6 +176,8 @@
     lblVib: { ja: "振動", en: "Vibration" },
     takeBand: { ja: (n, dj) => ["山札ヨリ", `${dj}枚`, "取レ"], en: (n) => ["Take", String(n), "from the deck"] }, // KJ-146：取る番の帯（台の上。黒地に白抜き）。[前, 数, 後]。数は日本語では大字（K.daiji）、English は算用数字
     shedHead: { ja: "相手ノ放チ", en: "Opp. played" }, // KJ-150：相手が最後に放った語の札の段の見出し（取る番のあいだ金。1枚まで取れる）
+    gougaiTag: { ja: "號外", en: "號外" }, // KJ-156：卓の上の見出しの札（黒地に白抜き。English でも同じ字）
+    gougaiAria: { ja: "號外の見出し。この語を放つと点が倍", en: "Extra headline. Play this word for double points" },
     redrawHoldLabel: { ja: "長押し", en: "Hold" }, // KJ-143：Redraw のボタンの3行目（いつも出す。長押しで引き直すと気づかせる）
     lblEmote: { ja: "エモート", en: "Emotes" }, // KJ-142：合言葉の部屋のエモートの入／切（歯車の欄）
     emoteBtn: { ja: "エモートを送る", en: "Send an emote" },

@@ -1009,7 +1009,86 @@
       const text = kanaText(T, cs.map((x) => x.c)); // 言葉の書き方（天ノ川 → 天の川。KJ-053）。放った言葉・ログ・先着の鍵はこの書き方
       const r = releasable(T, g.used, text, { skipCounter: releasing }); // 部屋：言葉の先着に勝ったあとは、助数詞の縛りを見直さない（相手の行が先に届いていても、勝った言葉は通す。二人の点・表示を食い違わせない。R-102）
       if (!r.ok) return fail(r.why);
-      return { ok: true, text, pts: scoreOf(D, T, text).pts };
+      return { ok: true, text, pts: g.scoreFor(text).pts };
+    };
+    // ---------- 號外の見出し（KJ-156。作者 2026-11-28 11:03）：試合のあいだ卓の上に語を1つ出す。放った人は点が headline.mult 倍。放たれる・headline.sec 秒たつと次の語に替わる ----------
+    // 語の選び方（仮）：そのレベルの「よく使う語」（common）の3〜4字で、字がどれも手に持てる字。二人の手札・場に1字でも手がかりがあり、片方の手札だけで今すぐ放てる語は選ばない。選べなければ条件をゆるめる（headlineTier）
+    // 合言葉の部屋：選ぶのは部屋を作った側（host）。'event' の headline（n・w）で相手へ送る。届くまで guest は空
+    const HL = Object.assign({ mult: 2, sec: 120, min_len: 3, max_len: 4 }, R.headline || {});
+    g.headline = null; // { word, n, at }。n＝何番目の見出しか
+    g.headlineOut = null; // 合言葉の部屋：host が決めて、まだ送れていない { n, w }（createMatchClient が送る）
+    g.headlineTier = -1; // 最後に選んだときの条件の強さ（0＝手がかりあり・今すぐ放てない／1＝今すぐ放てなくだけ／2＝手がかりだけ／3＝ゆるめきった）
+    g.headlineHits = 0;
+    const headSeen = new Set(); // この試合で出した見出し（同じ語を二度出さない）
+    let headN = 0, headLastTry = -Infinity, headSeenN = -1;
+    g.headlineOn = !TUT && env.headline !== false; // チュートリアルでは出さない（env.headline=false でも出さない。試験・端末のテスト用）
+    const headChooser = g.headlineOn && (!M || M.role === "host"); // 見出しを選ぶ人（ひとり・CPU 戦・合言葉の部屋の host）
+    const hrand = env.headlineRand || (M ? matchRand(M.id, "headline") : Math.random); // 見出しの選びは、札の乱数（rand）とは別（山・CPU の動きを変えない）
+    g.headlineMult = (text) => (g.headline && g.headline.word === text ? HL.mult : 1);
+    g.scoreFor = (text) => {
+      const s0 = scoreOf(D, T, text), m = g.headlineMult(kanaText(T, text));
+      return m > 1 ? { pts: s0.pts * m, how: `${s0.how}・號外×${m}`, headline: true } : s0;
+    };
+    g.headlineLeft = () => (g.headline ? Math.max(0, HL.sec - (now() - Math.max(g.headline.at, t0))) : 0);
+    g.headlineFrac = () => (g.headline && HL.sec > 0 ? Math.min(1, Math.max(0, g.headlineLeft() / HL.sec)) : 0); // 1＝出たばかり〜0＝替わる
+    const hdCovers = (have, word) => {
+      const left = have.slice();
+      return [...word].every((ch) => { const i = left.indexOf(ch); if (i < 0) return false; left.splice(i, 1); return true; });
+    };
+    const hdHand = (p) => (p === g.cpu && p.remote ? (p.peek || []).slice() : g.solo && p === g.cpu ? [] : p.cards.map((x) => kanaOf(T, x.c)));
+    g.headlineCandidates = () => {
+      const mine = hdHand(g.me), theirs = hdHand(g.cpu);
+      const clue = new Set([...g.field.map((x) => kanaOf(T, x.c)), ...g.me.cards.filter((x) => !x.tray).map((x) => kanaOf(T, x.c)),
+        ...(g.cpu.remote ? theirs : g.solo ? [] : g.cpu.cards.filter((x) => !x.tray).map((x) => kanaOf(T, x.c)))]);
+      const all = T.COMMON_WORDS.filter((w) => { const n = [...w.w].length; return n >= HL.min_len && n <= HL.max_len && !headSeen.has(w.w) && !g.isUsed(w.w) && [...w.w].every((c) => T.HOLD.has(c) && isChar(T, c)); });
+      const hasClue = (w) => [...w.w].some((c) => clue.has(c));
+      const instant = (w) => hdCovers(mine, w.w) || hdCovers(theirs, w.w);
+      const tiers = [all.filter((w) => hasClue(w) && !instant(w)), all.filter((w) => !instant(w)), all.filter(hasClue), all];
+      return tiers;
+    };
+    g.nextHeadline = () => {
+      if (!g.headlineOn) return null;
+      const tiers = g.headlineCandidates();
+      const t = tiers.findIndex((a) => a.length);
+      if (t < 0) { g.headline = null; return null; }
+      const w = tiers[t][Math.floor(hrand() * tiers[t].length)].w;
+      g.headlineTier = t;
+      headSeen.add(w);
+      g.headline = { word: w, n: headN++, at: Math.max(now(), t0) };
+      headSeenN = g.headline.n;
+      if (M) g.headlineOut = { n: g.headline.n, w };
+      g.events.push({ type: "headline", word: w, n: g.headline.n });
+      return w;
+    };
+    // guest：host の見出しが届いた（新しい番号だけ）。放った・使った語は受けない
+    g.remoteHeadline = (n, w) => {
+      if (!M || M.role !== "guest" || !g.headlineOn || g.over || typeof w !== "string") return false;
+      if (n <= headSeenN) return false;
+      if (g.isUsed(w)) { headSeenN = n; return false; }
+      headSeenN = n;
+      g.headline = { word: w, n, at: Math.max(now(), t0) };
+      g.events.push({ type: "headline", word: w, n });
+      return true;
+    };
+    // 見出しが放たれた：次へ（選ぶ人だけ。guest は host からの次を待って空に）
+    function headlineHit(p, text) {
+      g.headlineHits++;
+      g.events.push({ type: "headlineHit", who: p.name, text });
+      g.headline = null;
+      if (headChooser) g.nextHeadline();
+    }
+    // 画面が定期的に呼ぶ（g.tick から）：時間が来たら次の見出しへ。選べる語が無いときは5秒ごとに選び直す
+    g.tickHeadline = () => {
+      if (!g.headlineOn || !headChooser || g.over || now() < t0) return false;
+      if (g.headline && g.isUsed(g.headline.word)) { g.nextHeadline(); return true; } // 出している語が放てなくなった（数＋助数詞の一度きりなど）：替える
+      if (g.headline) {
+        if (now() - Math.max(g.headline.at, t0) < HL.sec) return false;
+        g.nextHeadline();
+        return true;
+      }
+      if (now() - headLastTry < 5) return false;
+      headLastTry = now();
+      return !!g.nextHeadline();
     };
     const oppWords = new Set();
     if (M) {
@@ -1017,13 +1096,16 @@
       g.remoteRelease = (text, pts, score, used) => {
         if (oppWords.has(text)) return false; // 同じ行が二度届いた
         oppWords.add(text);
+        const hlHit = g.headline && g.headline.word === text; // 見出しの語（KJ-156）：点はその行の点（倍）。ログの点もそろえる
+        if (hlHit) pts = (pts || 0) * HL.mult;
         g.used.add(text);
         if (typeof score === "number") g.cpu.score = score; else g.cpu.score += pts || 0;
         const n = [...text].length;
         // 放った字の段（KJ-150）：相手の行に札の字が付いていればそのまま、無ければ（古い版）言葉の字から
         setShed(g.cpu, Array.isArray(used) && used.length === n ? used : [...text], text);
-        if (!g.over) addLog(g.cpu.name, "放つ", [...text], [], pts || 0, `${scoreOf(D, T, text).how}。場から${n * R.take_per_char}枚取れる`);
+        if (!g.over) addLog(g.cpu.name, "放つ", [...text], [], pts || 0, `${scoreOf(D, T, text).how}${hlHit ? `・號外×${HL.mult}` : ""}。場から${n * R.take_per_char}枚取れる`);
         g.events.push({ type: "release", who: g.cpu.name, text, pts: pts || 0 });
+        if (hlHit) headlineHit(g.cpu, text);
         const ef = T.EFFECTS.get(text);
         if (ef && ef.op === "face" && !g.over) g.applyFace(g.cpu, text, ef); // 相手が 明朝体 を放ったら、こちらの札の字も替わる（KJ-131）
         return true;
@@ -1055,7 +1137,7 @@
       const pre = g.canRelease(p, ids);
       if (!pre.ok) return pre;
       const text = pre.text;
-      const { pts, how } = scoreOf(D, T, text);
+      const { pts, how, headline: hlHit } = g.scoreFor(text); // 見出しの語なら倍（KJ-156）
       const n = [...text].length;
       setShed(p, cardsOf(p, ids).map((x) => x.c), text); // 放った字の段（KJ-150）：相手が自分の取る番に1枚もらえる。放った形のまま（部品・かなに読んだ部品も）
       p.cards = p.cards.filter((x) => !ids.includes(x.id));
@@ -1075,6 +1157,7 @@
       else if (ef) hitOpponent(p, text, ef); // 相手の札に効く語：放った瞬間に効く（放った側が場から取る前。KJ-080）
       solved(p);
       g.events.push({ type: "release", who: p.name, text, pts });
+      if (hlHit) headlineHit(p, text);
       checkOver();
       return { ok: true, text, pts };
     };
@@ -1423,6 +1506,7 @@
       let changed = false;
       if (now() < g.endsAt && g.idleHint()) changed = true; // 小1：見逃しの光り（KJ-067）
       if (now() < g.endsAt && g.timedHint()) changed = true; // 時限ヒント（KJ-086）。時間切れのあとは数えない
+      if (now() < g.endsAt && g.tickHeadline()) changed = true; // 號外の見出し（KJ-156）：時間が来たら次へ
       if (M) return changed; // 合言葉の部屋の時間切れは createMatchClient が二人の点をそろえてから終える
       if (now() >= g.endsAt && g.solo) {
         finish(null, `${g.timeLimit / 60}分`);
@@ -1534,6 +1618,7 @@
       const rows = g.log.map((e) => [e.t.toFixed(1), e.who, e.op, e.from.join(" "), e.to.join(" "), e.pts, e.meScore, e.cpuScore, e.me, e.cpu, e.note].join("\t"));
       return head.concat(rows).join("\n") + "\n";
     };
+    if (headChooser) g.nextHeadline(); // 號外の見出し（KJ-156）：はじめの1つ。合言葉の部屋は host だけが選び、guest は届くまで空
     return g;
   }
 
@@ -1809,13 +1894,29 @@
       onEmote("me", i);
       return { ok: true, i };
     };
-    c.ping = () => send("event", `${role}-${nonce}-p${pingN++}`, sentTiles ? { type: "ping", hs: lastHandSeq, tiles: sentTiles } : { type: "ping" });
+    // 號外の見出し（KJ-156）：host が決めた見出しを guest へ。届かなければ次の tick で送り直す。ping にも今の見出しを添える（行が落ちても guest が追いつく）
+    let headBusy = false;
+    c.sendHeadline = async () => {
+      const o = g.headlineOut;
+      if (!o || headBusy) return { ok: true, skipped: true };
+      headBusy = true;
+      const r = await send("event", `${role}-${nonce}-hl${o.n}`, { type: "headline", n: o.n, w: o.w });
+      headBusy = false;
+      if ((r.ok || r.conflict) && g.headlineOut === o) g.headlineOut = null; // 返事だけ落ちて表に入っていたときの送り直しは conflict（鍵に role・nonce・n が入るので、ぶつかるのは自分の行だけ）
+      return r;
+    };
+    c.ping = () => {
+      const pl = sentTiles ? { type: "ping", hs: lastHandSeq, tiles: sentTiles } : { type: "ping" };
+      if (role === "host" && g.headline) { pl.hn = g.headline.n; pl.hw = g.headline.word; }
+      return send("event", `${role}-${nonce}-p${pingN++}`, pl);
+    };
     c.leave = () => send("event", `${role}-${nonce}-leave`, { type: "leave" });
     // 相手の通信が切れたか（抜けた行が来た／相手の行が goneSec 届かない）。試合は時間どおり進む
     c.oppGone = () => c.oppLeft || g.now() - (c.lastOppRowAt === null ? startAt : c.lastOppRowAt) > goneSec;
 
     // 届いた行の中身の確かめ（相手の端末から来るので、形の合わない行は捨てる）
     const nat = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+    const headWordOk = (w) => typeof w === "string" && [...w].length >= 2 && [...w].length <= 8 && w.length <= 16;
     const SCORE_MAX = 100000;
     // 点は引き直しでマイナスになってよい（KJ-049）。下限は引き直しを5回使いきった分
     const SCORE_MIN = -R.redraw.costs.reduce((a, b) => a + b, 0);
@@ -1838,6 +1939,7 @@
       if (row.kind === "event" && p.type === "hand") return nat(p.seq, 1e9) && !!parseHandTiles(p.tiles, R.hand_max);
       if (row.kind === "event" && p.type === "ping" && p.tiles !== undefined) return nat(p.hs, 1e9) && !!parseHandTiles(p.tiles, R.hand_max);
       if (row.kind === "event" && p.type === "emote") return nat(p.i, EM.words - 1);
+      if (row.kind === "event" && p.type === "headline") return nat(p.n, 1e6) && headWordOk(p.w);
       if (row.kind === "event" && p.type === "grab") return typeof p.w === "string" && p.w.length > 0 && p.w.length <= 32 && typeof p.c === "string" && p.c.length > 0 && p.c.length <= 2 && [...p.c].length === 1;
       if (row.kind === "event" && p.type === "state") return nat(p.seq, 1e9) && scoreOk(p.score) && nat(p.count, totalMax) && (p.hand === undefined || nat(p.hand, R.hand_max));
       return true;
@@ -1866,13 +1968,19 @@
         oppSeq = p.seq;
         return g.remoteState(p);
       }
+      let hlCh = false;
+      if (row.kind === "event" && oppRole === "host" && (p.type === "headline" || (p.type === "ping" && nat(p.hn, 1e6) && headWordOk(p.hw)))) { // host の見出し（KJ-156）
+        hlCh = p.type === "headline" ? g.remoteHeadline(p.n, p.w) : g.remoteHeadline(p.hn, p.hw);
+        if (p.type === "headline") return hlCh;
+      }
       if (row.kind === "event" && (p.type === "hand" || (p.type === "ping" && p.tiles !== undefined))) {
         const sq = p.type === "hand" ? p.seq : p.hs;
         if (on !== oppHandNonce) { oppHandNonce = on; oppHandSeq = -1; } // 入り直した相手は番号が 0 から
-        if (sq < oppHandSeq) return false;
+        if (sq < oppHandSeq) return hlCh;
         oppHandSeq = sq;
-        return g.remoteHand(parseHandTiles(p.tiles, R.hand_max));
+        return g.remoteHand(parseHandTiles(p.tiles, R.hand_max)) || hlCh;
       }
+      if (hlCh) return true;
       if (row.kind === "event" && p.type === "grab") { // 相手がこちらの放った字を1枚取った（KJ-150）。同じ行が二度届いても、段にもう無ければ何も起きない
         if (grabSeen.has(row.key)) return false;
         grabSeen.add(row.key);
@@ -1896,6 +2004,7 @@
       const changed = g.tick();
       if (changed || sent === null || sent.score !== g.me.score || sent.count !== g.me.cards.length || sent.hand !== g.handCount(g.me)) await c.sendState();
       if (!g.closed) c.sendHand(); // 待たない（回線が悪くても tick を止めない）。字の並びは見せるだけ
+      if (!g.closed && role === "host") c.sendHeadline(); // 待たない（號外の見出し。KJ-156）
       if (!g.closed && g.me.score >= R.win.score) { await claimWin(); if (g.over) return true; }
       if (g.now() < g.endsAt) {
         if (pingSec > 0 && g.now() - lastPing >= pingSec) { lastPing = g.now(); c.ping(); } // 待たない（回線が悪くても tick を止めない）
@@ -2304,7 +2413,8 @@
       const mine = e.who === o.me, n = [...word].length, pts = e.pts || 0;
       const vals = { who: toKatakana(e.who), word, n: kansujiN(n), pts: kansujiN(pts) };
       vals.yomi = yomi ? fillSegs(tpl.yomi, { kana: toKatakana(yomi) }).map((s) => s.t).join("") : "";
-      let segs = fillSegs(tpl.release, vals).concat(fillSegs(tpl.score, vals));
+      const hl = tpl.headline && /號外×/.test(e.note || ""); // 見出しの語を放った行（KJ-156）
+      let segs = fillSegs(hl ? tpl.headline : tpl.release, vals).concat(fillSegs(tpl.score, vals));
       if (takes.length) segs = segs.concat(fillSegs(tpl.take, { cards: takes.join(tpl.sep) }));
       if (oppTakes.length && tpl.takeOpp) segs = segs.concat(fillSegs(tpl.takeOpp, { cards: oppTakes.join(tpl.sep) }));
       out.push({ who: e.who, mine, word, pts, takes, oppTakes, text: segs.map((s) => s.t).join(""), segs });

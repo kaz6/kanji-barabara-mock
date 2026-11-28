@@ -19,7 +19,7 @@ function pair(id = "m-test-1", opts = {}) {
   const now = () => clock.t;
   const claims = K.memoryClaims({ now });
   const mk = (role) => {
-    const g = K.createGame(D, T, { now, date: () => new Date(2026, 10, 22, 21, 0, 0), match: { id, role, startAt: clock.t }, startStock: opts.startStock !== false });
+    const g = K.createGame(D, T, { now, date: () => new Date(2026, 10, 22, 21, 0, 0), match: { id, role, startAt: clock.t }, startStock: opts.startStock !== false, headline: false }); // 號外の見出し（KJ-156）は既存の試験の前提から外す（見出しの試験は headline.test.js）
     const c = K.createMatchClient(g, claims, { nonce: role + "x", graceSec: opts.graceSec });
     return { g, c };
   };
