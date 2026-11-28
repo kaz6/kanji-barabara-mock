@@ -31,7 +31,7 @@ function seeded(seed) {
 function newGame(seed = 1, opponent = "normal", level = "N5", opts = {}) {
   const clock = { t: 1000 };
   const g = K.createGame(D, level === "N4" ? T4 : level === "G1" ? TG1 : T, { now: () => clock.t, rand: seeded(seed), date: () => new Date(2026, 10, 20, 18, 0, 0), opponent,
-    startStock: !!opts.startStock });
+    startStock: !!opts.startStock, headline: !!opts.headline }); // 號外の見出し（KJ-156）は既存の試験の前提から外す（opts.headline を true にしたときだけ出す）
   g.clock = clock;
   return g;
 }

@@ -168,3 +168,12 @@ button.op.full{animation:kjGaugeFull .6s ease-out}
 .emstamp.on{display:block;animation:emStampIn .12s ease-out}
 @keyframes emStampIn{from{opacity:.4}to{opacity:.95}}
 @media (prefers-reduced-motion:reduce){.emstamp.on{animation:none}}
+
+/* KJ-156：號外の見出し。卓の頭の1行。黒地に白抜きの札＋見出しの語（太字・墨）＋替わるまでの細い線（墨。緑・金は使わない。D-122）。高さは語が空でも変えない */
+.gougai{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;margin:0 0 6px;padding:0 0 5px;border-bottom:1px solid var(--ink)}
+.gougai[hidden]{display:none}
+.gougai .ggtag{flex:none;background:var(--ink);color:var(--tile);font-family:var(--ui);font-weight:700;font-size:13px;line-height:1;padding:4px 6px;letter-spacing:.1em}
+.gougai .ggword{flex:none;min-width:2em;font-family:var(--kanji);font-weight:700;font-size:clamp(20px,6vw,26px);line-height:1.2;letter-spacing:.12em;color:var(--ink);white-space:nowrap}
+.gougai .ggen{flex:1 1 auto;min-width:0;font-size:11px;color:var(--on-table-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gougai .ggbar{position:absolute;left:0;right:0;bottom:0;height:2px;background:transparent;overflow:hidden}
+.gougai .ggbar i{display:block;height:100%;background:var(--ink);transform-origin:0 50%;transform:scaleX(0)}
