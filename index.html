@@ -1233,18 +1233,20 @@ $("bHomo").onclick=()=>{
     pick:x=>{
       const l2=lastCard();if(!l2||l2.c!==c)return;
       if(TUT){const why=TUT.blocked("homophone",{chars:[c],pick:x});if(why){G.triedOp(G.me,"同音",[c],why);showWhy(why);buzz("reject");afterChange();return}}
-      const r=G.homophone(G.me,row,x);if(TUT&&r.ok)TUT.advance("homophone");afterOp(r);if(!r.ok){G.triedOp(G.me,"同音",[c],r.why);buzz("reject");afterChange();showWhy(r.why)}}})),"homo");
+      const r=G.homophone(G.me,row,x);if(TUT&&r.ok)TUT.advance("homophone");afterOp(r);if(!r.ok){G.triedOp(G.me,"同音",[c],r.why);buzz("reject");afterChange();showWhy(r.why)}}})),"homo",c);
 };
-function showChoices(groups,kind=""){
-  const box=$("choices");box.innerHTML="";box.dataset.kind=kind; // kind="homo"：Same reading の一覧（もう一度 Same reading で閉じる。KJ-069）
+function showChoices(groups,kind="",src=""){
+  const box=$("choices");box.innerHTML="";box.dataset.kind=kind;box.dataset.src=src; // kind="homo"：Same reading の一覧（もう一度 Same reading で閉じる。KJ-069）
   for(const g of groups){
     const d=document.createElement("div");d.className="g";
     d.innerHTML=`<span>${g.label}</span>`;
     for(const x of g.chars){const b=document.createElement("button");b.textContent=x;b.onclick=()=>g.pick(x);if(TUT&&TUT.glow().pick===x)b.classList.add("hint");d.appendChild(b)}
     box.appendChild(d);
   }
-  box.classList.add("on");
+  box.classList.add("on");markChoiceHint();
 }
+// KJ-155：同音のヒント（段2）が出ているあいだ、Same reading の一覧に出る「狙いの字」も金で光らせる（一覧を開いた札の字が、ヒントの札と同じときだけ。ほかの選び肢は光らない。語は文字で出さない。一覧を閉じると一覧ごと消える）。チュートリアルの光り（TUT）には触らない
+function markChoiceHint(){const box=$("choices");if(TUT||box.dataset.kind!=="homo")return;const h=G.hintActive();for(const b of box.querySelectorAll("button"))b.classList.toggle("hint",!!h&&h.op==="同音"&&!!h.pick&&h.from===box.dataset.src&&h.pick===b.textContent)}
 function hideChoices(){const b=$("choices");b.classList.remove("on");b.dataset.kind=""}
 
 // ---------- 描画 ----------
@@ -1528,7 +1530,7 @@ function renderOps(){
   const tg=TUT?TUT.glow():null; // チュートリアルの光り（その手に使う札とボタン。ヒントと同じ金）
   for(const el of document.querySelectorAll("#meHand [data-id],#meTray [data-id]")){const x=tg&&G.byId(me,+el.dataset.id);const hh=!!hint&&hint.ids.includes(+el.dataset.id);el.classList.toggle("hint",hh||(!!x&&tg.chars.includes(x.c)));el.classList.toggle("lift",hh)}
   for(const id of ["bRelease","bSplit","bInvert","bCycle","bHomo","bRedraw"]){const hb=!!hint&&hint.button===id;$(id).classList.toggle("hint",hb||(!!tg&&tg.button===id));$(id).classList.toggle("lift",hb)}
-  $("hintTag").hidden=!hint;
+  $("hintTag").hidden=!hint;markChoiceHint();
   $("cdRedraw").textContent=STR.redrawNote.text(G.redrawCost(me),G.redrawsLeft(me)); // 次の値段と残りの回数（KJ-049）
   const left=Math.ceil(G.timeLeft());
   $("clock").innerHTML=`残り <span class="n">${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}</span>`; // 残り時間は大きな数字（KJ-042）
