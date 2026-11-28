@@ -323,7 +323,7 @@ function showCounts(){$("setupInfo").textContent=STR.t("counts",T.CHARS.size,T.W
 function showScreen(playing){hideEmotes();syncFace();closeEnd();$("setup").hidden=playing;$("game").hidden=!playing;document.body.classList.toggle("playing",playing);if(playing){if(!keepNoise)bgmNoiseStop(0)}else{cancelCount();bgmSongStop();bgmSetupSync()}}
 // ---------- 試合の曲と針の音・はじまりの数え下げ（KJ-133・D-131・D-133） ----------
 // はじめる前：ノイズの輪を小さく流す（最初に画面を触ったときから。スマホは触る前に音を鳴らせない）→「参」で針の音→「弐」「壱」→「壱」が消えて試合が始まる瞬間に、曲が鳴り出す。
-// 曲は元の録音を頭（針のノイズ）から鳴らし、曲が鳴り出す所（rules.bgm.onset_sec）が試合の始まりに重なる。終わったら頭に戻って鳴らし直す。最後の1分は少し速く。試合が終わったら1秒ほどで小さくして止める。
+// 曲は元の録音を頭（針のノイズ）から鳴らし、曲が鳴り出す所（rules.bgm.onset_sec）が試合の始まりに重なる。終わったら頭に戻って鳴らし直す。最後の30秒は少し速く。試合が終わったら1秒ほどで小さくして止める。
 // 数え下げの字（参・弐・壱）は曲が切でも出す。数え下げのあいだは時計を動かさない（CPU 戦は数えたあとに試合を作る。合言葉の部屋は始まりの時刻を数え下げのぶんだけ後ろへ）。チュートリアルでは数えない・鳴らさない。
 // 端末のテスト（webdriver）では数えない（window.__KJ_COUNT_FORCE を立てたときだけ数える）
 const BGM={ctx:null,buf:{},loading:null,noise:null,song:null,token:0,logs:[]};
@@ -379,16 +379,17 @@ function bgmGo(plan){
   const off=t=>c.currentTime+(t-clock()); // 画面の時計 → 音の時計
   bgmNoiseStop(plan.needleAt);
   BGM.pend=[];
-  const sched=(buf,gain,at,loop)=>{ // 予約の時刻が過ぎていたら、その分だけ途中から
-    const src=c.createBufferSource(),g=bgmGainNode(c,gain),when=off(at),late=Math.max(0,c.currentTime-when);
+  const sched=(buf,gain,at,loop,fadeIn,fadeAt)=>{ // 予約の時刻が過ぎていたら、その分だけ途中から。fadeIn＞0 なら、録音の頭から fadeAt（画面の時計。曲が鳴り出す所＝試合の始まり）までは 0、そこから gain まで fadeIn 秒でのばす（KJ-153。曲の入りの段差をならす）
+    const src=c.createBufferSource(),g=bgmGainNode(c,fadeIn>0?0:gain),when=off(at),late=Math.max(0,c.currentTime-when);
+    if(fadeIn>0){const t0=Math.max(c.currentTime,off(fadeAt));try{g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(gain,t0+fadeIn)}catch(e){}}
     src.buffer=buf;src.connect(g);if(loop){src.loop=true;src.loopStart=0;src.loopEnd=buf.duration}
     if(late>=buf.duration&&!loop)return null;
     src.start(Math.max(c.currentTime,when),late%buf.duration);(BGM.pend=BGM.pend||[]).push(src);return{src,g};
   };
   sched(BGM.buf.needle,cfg.gain.needle,plan.needleAt,false);
-  const song=sched(BGM.buf.song,cfg.gain.song,plan.songAt,true);
+  const song=sched(BGM.buf.song,cfg.gain.song,plan.songAt,true,plan.fadeIn,plan.goAt);
   if(!song)return false;
-  try{song.src.playbackRate.setValueAtTime(1,0);song.src.playbackRate.setValueAtTime(plan.fastRate,Math.max(c.currentTime,off(plan.fastAt)))}catch(e){} // 最後の1分：少し速く（音程も上がる）
+  try{song.src.playbackRate.setValueAtTime(1,0);song.src.playbackRate.setValueAtTime(plan.fastRate,Math.max(c.currentTime,off(plan.fastAt)))}catch(e){} // 最後の30秒：少し速く（音程も上がる）
   BGM.song={...song,game:null,fade:plan.fadeOut}; // game＝この曲が鳴っている試合（数え終えて試合ができたら bgmWatch が入れる）
   return true;
 }
