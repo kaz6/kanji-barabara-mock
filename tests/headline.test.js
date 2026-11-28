@@ -266,3 +266,32 @@ test("部屋：ping に今の見出しを添える（行が落ちても guest �
   assert.equal(B.g.headline && B.g.headline.word, A.g.headline.word);
   void clock;
 });
+
+test("出ている見出しが放てなくなったら（数＋助数詞は一度きり）、次の tick で替わる", () => {
+  const g = mk(9, "solo");
+  g.headline = { word: "三十日", n: 7, at: g.now() };
+  g.used.add("二十日"); // 日 はもう使った
+  assert.equal(g.isUsed("三十日"), true);
+  assert.equal(g.tickHeadline(), true);
+  assert.notEqual(g.headline.word, "三十日");
+  assert.equal(g.headline.n, 1, "次の番号（はじめの見出しが 0）");
+});
+
+test("部屋：見出しの行の返事だけ落ちても、送り直しで保留が消え、毎 tick 送り続けない", async () => {
+  const clock = { t: 5000 }, now = () => clock.t;
+  const claims = K.memoryClaims({ now });
+  let hl = 0, dropFirst = true;
+  const ins = claims.insert.bind(claims);
+  claims.insert = async (row) => {
+    const isHl = row.kind === "event" && row.payload && row.payload.type === "headline";
+    if (isHl) hl++;
+    const r = await ins(row);
+    if (isHl && dropFirst) { dropFirst = false; return { ok: false, error: "時間切れ" }; } // 表には入ったが返事が落ちた
+    return r;
+  };
+  const g = K.createGame(D, T, { now, match: { id: "m-hl-9", role: "host", startAt: clock.t }, startStock: true, headline: true });
+  const c = K.createMatchClient(g, claims, { nonce: "hx" });
+  for (let i = 0; i < 6; i++) { await c.tick(); await flush(); }
+  assert.equal(g.headlineOut, null, "保留が消える");
+  assert.ok(hl <= 2, `見出しの行は多くて2回（${hl}）`);
+});

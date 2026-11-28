@@ -1064,7 +1064,7 @@
     g.remoteHeadline = (n, w) => {
       if (!M || M.role !== "guest" || !g.headlineOn || g.over || typeof w !== "string") return false;
       if (n <= headSeenN) return false;
-      if (g.used.has(w)) { headSeenN = n; return false; }
+      if (g.isUsed(w)) { headSeenN = n; return false; }
       headSeenN = n;
       g.headline = { word: w, n, at: Math.max(now(), t0) };
       g.events.push({ type: "headline", word: w, n });
@@ -1080,6 +1080,7 @@
     // 画面が定期的に呼ぶ（g.tick から）：時間が来たら次の見出しへ。選べる語が無いときは5秒ごとに選び直す
     g.tickHeadline = () => {
       if (!g.headlineOn || !headChooser || g.over || now() < t0) return false;
+      if (g.headline && g.isUsed(g.headline.word)) { g.nextHeadline(); return true; } // 出している語が放てなくなった（数＋助数詞の一度きりなど）：替える
       if (g.headline) {
         if (now() - Math.max(g.headline.at, t0) < HL.sec) return false;
         g.nextHeadline();
@@ -1901,7 +1902,7 @@
       headBusy = true;
       const r = await send("event", `${role}-${nonce}-hl${o.n}`, { type: "headline", n: o.n, w: o.w });
       headBusy = false;
-      if (r.ok && g.headlineOut === o) g.headlineOut = null;
+      if ((r.ok || r.conflict) && g.headlineOut === o) g.headlineOut = null; // 返事だけ落ちて表に入っていたときの送り直しは conflict（鍵に role・nonce・n が入るので、ぶつかるのは自分の行だけ）
       return r;
     };
     c.ping = () => {
