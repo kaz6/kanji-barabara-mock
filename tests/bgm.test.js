@@ -10,28 +10,34 @@ const STR = require("../js/strings.js");
 const ROOT = path.join(__dirname, "..");
 const B = D.rules.bgm;
 
-test("rules.bgm：数え下げは 参・弐・壱 を1秒ずつ。曲が鳴り出す所・最後の1分・止める長さ・音の置き場が1か所にある", () => {
+test("rules.bgm：数え下げは 参・弐・壱 を1秒ずつ。曲が鳴り出す所・最後の30秒・止める長さ・音の置き場が1か所にある", () => {
   assert.deepEqual(B.count, ["参", "弐", "壱"]);
   assert.equal(B.step_sec, 1);
   assert.ok(B.onset_sec > 1.5 && B.onset_sec < 3, "元の録音は頭の針のノイズのあと約2.3秒で曲が鳴り出す");
-  assert.equal(B.fast_last_sec, 60);
+  assert.equal(B.fast_last_sec, 30, "KJ-153：最後の30秒");
+  assert.equal(B.gain.song, 0.7, "KJ-153：曲の音量");
+  assert.equal(B.gain.noise, 0.6, "ノイズの輪は今のまま");
+  assert.ok(B.gain.needle > B.gain.noise, "KJ-153：針の音はノイズよりはっきり");
+  assert.equal(B.fade_in_sec, 0.5, "KJ-153：曲の鳴り出しのフェードイン");
   assert.equal(B.fast_rate, 1.1);
   assert.equal(B.fade_out_sec, 1);
   for (const k of ["song", "needle", "noise"]) assert.ok(fs.existsSync(path.join(ROOT, B.files[k])), B.files[k] + " がある");
   assert.ok(D.rules.note.includes("KJ-133"), "note に KJ-133");
 });
 
-test("K.bgmPlan：「参」で針の音・曲が鳴り出す所が「壱」が消える瞬間に重なる・最後の1分で速くする", () => {
+test("K.bgmPlan：「参」で針の音・曲が鳴り出す所が「壱」が消える瞬間に重なる・最後の30秒で速くする", () => {
   const p = K.bgmPlan(D.rules, 100, 600);
   assert.equal(p.count, 3);
   assert.equal(p.needleAt, 100, "針の音は「参」と同時");
   assert.equal(p.goAt, 103, "試合は3秒後");
   assert.ok(Math.abs(p.songAt + B.onset_sec - p.goAt) < 1e-9, "曲が鳴り出す所（頭から onset 秒）が試合の始まりに重なる（ずれ 0）");
   assert.ok(p.songAt >= p.needleAt, "曲は針の音のあとに始まる（頭のノイズ→曲）");
-  assert.equal(p.fastAt, 103 + 600 - 60, "試合が終わる60秒前から速く");
+  assert.equal(p.fastAt, 103 + 600 - B.fast_last_sec, "試合が終わる30秒前から速く");
   assert.equal(p.fastRate, 1.1);
   const q = K.bgmPlan(D.rules, 100, 300);
-  assert.equal(q.fastAt, 103 + 300 - 60, "5分でも最後の1分");
+  assert.equal(q.fastAt, 103 + 300 - B.fast_last_sec, "5分でも最後の30秒");
+  assert.equal(p.fadeIn, 0.5, "曲の鳴り出しのフェードイン（rules から）");
+  assert.ok(Math.abs(p.songAt + B.onset_sec - p.goAt) < 1e-9, "フェードインでも曲の頭を合わせる時刻は変わらない");
 });
 
 test("合言葉の部屋：始まりの時刻（'start' 行の created_at）が同じなら、二人の数え下げは同じ時刻に終わる", () => {

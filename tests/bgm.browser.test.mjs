@@ -165,11 +165,21 @@ test("曲：数え下げ（参・弐・壱）と、針の音・曲の予約の�
       assert.ok(Math.abs(song.when + onset - gameStart) < 0.1, `曲が鳴り出す所と試合の始まりのずれ ${(song.when + onset - gameStart).toFixed(3)} 秒`);
       assert.ok(Math.abs(gameStart - 3 - needle.when) < 0.1, `針の音は数え下げのはじめ（${(gameStart - 3 - needle.when).toFixed(3)}）`);
       assert.ok(song.when > needle.when, "針の音のあとに曲");
-      // 最後の1分：再生の速さが 1.1 になる予約が、試合の終わりの60秒前
+      // 最後の30秒（KJ-153。rules.bgm.fast_last_sec から）：再生の速さが 1.1 になる予約が、試合の終わりの30秒前（60秒前ではない）
       const rate = ev.find((e) => e.type === "param" && e.owner === "rate" && e.v === 1.1);
       assert.ok(rate, "速さを上げる予約");
       const limit = await A.page.evaluate(() => __KJ.game.timeLimit);
-      assert.ok(Math.abs(rate.t - (gameStart + limit - 60)) < 0.1, `最後の1分の頭 ${(rate.t - (gameStart + limit - 60)).toFixed(3)}`);
+      const lastSec = await A.page.evaluate(() => __KJ.data.rules.bgm.fast_last_sec);
+      assert.equal(lastSec, 30);
+      assert.ok(Math.abs(rate.t - (gameStart + limit - lastSec)) < 0.1, `最後の30秒の頭 ${(rate.t - (gameStart + limit - lastSec)).toFixed(3)}`);
+      assert.ok(rate.t > gameStart + limit - 60 + 25, "30秒より前（60秒前）には速くしない");
+      // KJ-153：曲の鳴り出しは 0 から rules の音量（0.7）まで fade_in_sec（0.5 秒）でのばす。曲の頭を合わせる時刻（song.when）は変えない
+      const fin = await A.page.evaluate(() => { const b = __KJ.data.rules.bgm; return { fade: b.fade_in_sec, song: b.gain.song }; });
+      const ramp = ev.find((e) => e.type === "ramp" && e.owner === "gain" && Math.abs(e.v - fin.song) < 1e-9);
+      assert.ok(ramp, "曲の音量を上げる予約（0→" + fin.song + "）");
+      assert.ok(Math.abs(ramp.t - (song.when + fin.fade)) < 0.1, `フェードインは曲の鳴り出しから ${fin.fade} 秒（${(ramp.t - song.when).toFixed(3)}）`);
+      const zero = ev.find((e) => e.type === "param" && e.owner === "gain" && e.v === 0 && Math.abs(e.t - song.when) < 0.1);
+      assert.ok(zero, "鳴り出しの音量は 0");
       assert.deepEqual(A.errors, []);
       await A.ctx.close();
     });

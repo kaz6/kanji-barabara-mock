@@ -1972,12 +1972,12 @@
     return clockNowSec - lag;
   }
   // 試合の曲と針の音の時刻（KJ-133。秒。画面の時計 clock() の目盛り）。startAt＝数え下げの「参」が出る時刻。
-  //   needleAt＝針の音（「参」）／goAt＝「壱」が消えて試合が始まる時刻／songAt＝元の録音を頭から鳴らし始める時刻（曲が鳴り出す所〔onset_sec〕が goAt に重なる）／fastAt＝最後の1分で速くする時刻（fast_last_sec）
+  //   needleAt＝針の音（「参」）／goAt＝「壱」が消えて試合が始まる時刻／songAt＝元の録音を頭から鳴らし始める時刻（曲が鳴り出す所〔onset_sec〕が goAt に重なる）／fastAt＝最後の30秒で速くする時刻（fast_last_sec）
   //   合言葉の部屋では startAt が二人で同じ（'start' 行の created_at から）ので、二人の数え下げは同じ時刻に終わる
   function bgmPlan(R, startAt, timeLimit) {
     const B = (R && R.bgm) || {}, n = (B.count || []).length, step = B.step_sec || 1, onset = typeof B.onset_sec === "number" ? B.onset_sec : 0;
     const goAt = startAt + n * step;
-    return { count: n, step, startAt, needleAt: startAt, goAt, songAt: goAt - onset, fastAt: goAt + timeLimit - (B.fast_last_sec || 0), fastRate: B.fast_rate || 1, fadeOut: B.fade_out_sec || 1 };
+    return { count: n, step, startAt, needleAt: startAt, goAt, songAt: goAt - onset, fastAt: goAt + timeLimit - (B.fast_last_sec || 0), fastRate: B.fast_rate || 1, fadeOut: B.fade_out_sec || 1, fadeIn: B.fade_in_sec || 0 };
   }
   // 部屋の待ち（作る側・入る側）。届いた行を渡すと、作る側は相手が入ったら始め、二人とも 'start' 行で onStart を呼ぶ
   function roomWaiter(claims, role, matchId, onStart, payload) {
