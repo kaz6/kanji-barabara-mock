@@ -510,3 +510,11 @@
 - ログ・戦況：手は「取る」のまま、メモに「相手の放った字から」（ログの行に `src: "opp"`）。戦況は「相手ノ放チヨリ○ヲ取ル。」（`SENKYO.takeOpp`）
 - 試験：tests/opptiles.test.js（段・取る・2枚目・取れない場合・CPU・ログ・戦況・部屋の grab・二度届く・遅れて届く・used）／tests/opptiles.browser.test.mjs（見るだけ→金の枠・1枚取る・375／320px・チュートリアル・CPU が放った字）／tests/browser.test.mjs の部屋に grab の確かめ。`KJ_SHOT_OPP=<フォルダ>` で画像
 - 戻し方：この PR の merge コミットを revert。端末に残るものは無い（rules の version だけ）
+
+### R-175 試合の前に、遊び方の3行をしばらく出してから始める（KJ-151。受け箱 P-151。作者 2026-11-28 07:41）
+- 作者が決めたこと：「遊び方、三行でしばらく表示して、それから始めるカタチにしようかな…スキップ可能」。きっかけは、共有のリンクから来た人が遊び方を知らずに迷ったこと（07:38）と、Redraw の長押しに気づかず詰まったこと（11-27 23:48）
+- 仮決め（相談チャットの下書き・係）：文は js/strings.js の `intro1`〜`intro3`（`introSkip`・`introAria`）の1か所（English も仮）。3行目の点は rules の `win.score`（50）から。出す長さは `data/rules.json` の `intro.sec`（6 秒。version 2026-11-28.6）。画面は index.html の `#intro`（`runIntro`・`cancelIntro`）・css/screens.css。毎回出す（もう一度・再戦でも）。出す条件は数え下げと同じ（`countOn`：チュートリアルと webdriver では出さない。`window.__KJ_COUNT_FORCE` で出す）
+- 流れ：「はじめる」→ 3行（6秒・［とばす］）→ 数え下げ（参・弐・壱）→ 試合。CPU 戦・ひとり：とばすとすぐ数え下げ。合言葉の部屋：'start' 行の時刻から 3行のぶん（intro.sec）だけ数え下げと試合の始まりを後ろへ（二人とも同じ時刻）。部屋でとばすと3行が消えて「相手を待っています」（`rematchWait` の文）になるだけで、始まりは早まらない。3行のあいだはノイズの輪のまま（曲と針の音は数え下げの「参」から。数え下げ・曲の合わせ方は変えない）
+- 画面：紙の地に墨・Zen の太字の番号つき3行と［とばす］。375／320px では1行が2段に折り返す（3項目・見た目は6段）
+- 試験：tests/howto_intro.browser.test.mjs（3行・6秒・とばす・もう一度・English・375／320px・チュートリアルで出ない・部屋でそろう／とばしても早まらない）。tests/bgm.browser.test.mjs は「はじめる」のあとに［とばす］を押してから数える形に直した。`KJ_SHOT_HOWTO=<フォルダ>` で画像
+- 戻し方：この PR の merge コミットを revert。端末に残るものは無い（rules の version だけ）

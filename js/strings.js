@@ -207,6 +207,12 @@
     roomCancelled: { ja: "やめた", en: "Cancelled" },
     roomHostSet: { ja: (l, t) => `作った人の設定：レベル ${l}・${t}`, en: (l, t) => `Host's settings: level ${l}, ${t}` },
     howtoSum: { ja: "しくみ", en: "How it works" },
+    // KJ-151：試合の前の遊び方の3行（仮。作者が直す。ここ1か所）。3行目の数は rules の win.score
+    introAria: { ja: "遊び方", en: "How to play" },
+    intro1: { ja: "手札の字を台に並べて言葉を作り、Play で放つ", en: "Line up tiles on the table to make a word, then Play it" },
+    intro2: { ja: "Split・Join などで字を作り替える。詰まったら Redraw を長押し", en: "Remake tiles with Split, Join and more. Stuck? Hold Redraw" },
+    intro3: { ja: (n) => `放ったら山札から字を取る。先に${n}点で勝ち`, en: (n) => `After a Play, take tiles from the deck. First to ${n} points wins` },
+    introSkip: { ja: "とばす", en: "Skip" },
     again: { ja: "もう一度", en: "Play again" },
     rematchWait: { ja: "相手を待っています", en: "Waiting for your opponent..." }, // KJ-141：合言葉の部屋で「もう一度」を押したあと（仮）
     rematchLeft: { ja: "相手が抜けた", en: "Your opponent left" }, // KJ-141：もう一度で、はじめる前の画面へ戻れる（仮）

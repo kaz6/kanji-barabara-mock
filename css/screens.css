@@ -147,6 +147,14 @@ details ul{padding-left:18px}
 #count span{font-family:var(--ui);font-weight:700;font-size:min(48vw,240px);line-height:1;animation:kjCount 1s ease-out both}
 @keyframes kjCount{from{transform:scale(1.25);opacity:.2}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#count span{animation:none}}
+/* KJ-151：試合の前の遊び方の3行。数え下げと同じ紙の地の全面。字は画面の字（Zen）。墨だけ */
+#intro{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:0 16px;box-sizing:border-box;background:var(--bg);color:var(--ink);cursor:default;touch-action:none;font-family:var(--ui)}
+#intro[hidden]{display:none}
+#intro ol{margin:0;padding:0 0 0 1.6em;max-width:min(92vw,26em);font-size:clamp(15px,4.4vw,19px);font-weight:700;line-height:1.7;text-wrap:balance}
+#intro ol[hidden],#intro button[hidden],#intro p[hidden]{display:none}
+#intro li{margin:0 0 .5em}
+#intro button{font:inherit;font-weight:700;font-size:15px;color:var(--ink);background:var(--tile);border:1px solid var(--ink);padding:8px 28px;cursor:pointer;touch-action:manipulation}
+#intro p{margin:0;font-size:17px;font-weight:700}
 #fx{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(232,219,180,.92);z-index:10;pointer-events:none}
 #fx.on{display:flex}
 #fx .c{font-family:"KJ Fx",var(--kanji);font-size:min(22vw,150px);line-height:1;opacity:0;transform:scale(1.6);transition:opacity .12s,transform .18s}
