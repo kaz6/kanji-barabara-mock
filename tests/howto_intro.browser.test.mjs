@@ -242,6 +242,7 @@ test("3行：合言葉の部屋では、二人の始まりがそろう。とば�
     assert.equal(await visible(B.page, "#count"), false, "とばしても数え下げは早まらない");
     assert.equal(await visible(A.page, "#intro"), true, "A は3行の画面のまま（とばして待っている）");
     for (const P of [A, B]) await P.page.waitForSelector("#count:not([hidden])", { timeout: 9000 });
+    assert.equal(await noiseStops(), 1, "ノイズの輪は「参」の時刻に1度だけ消える");
     const needSong = (await A.page.evaluate(() => window.__audio.ev.filter((e) => e.type === "start" && e.kind !== "noise").map((e) => e.kind)));
     assert.deepEqual(needSong, ["needle", "song"], "「参」で針の音と曲");
     const dt = (Date.now() - t0) / 1000;
