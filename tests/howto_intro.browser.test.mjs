@@ -139,6 +139,22 @@ test("3行：はじめると数え下げの前に3行が出て、intro.sec 秒�
       await A.ctx.close();
     });
 
+    await t.test("音：3行のあいだは針の音も曲も鳴らさずノイズの輪を止めない。とばすと「参」で針の音と曲が予約される", async () => {
+      const A = await open(browser, base);
+      await A.page.click("#setupInfo"); await A.page.waitForTimeout(600); // 画面を触って音を読み込ませる
+      await A.page.click("#start");
+      await A.page.waitForSelector("#intro:not([hidden])");
+      await A.page.waitForTimeout(800);
+      const ev1 = await A.page.evaluate(() => window.__audio.ev);
+      assert.equal(ev1.filter((e) => e.type === "start" && (e.kind === "needle" || e.kind === "song")).length, 0, "3行のあいだは針の音も曲も無い");
+      assert.equal(ev1.filter((e) => e.type === "stop" && e.kind === "noise").length, 0, "ノイズの輪は止めない");
+      await A.page.click("#introSkip");
+      await A.page.waitForTimeout(300);
+      const ev2 = await A.page.evaluate(() => window.__audio.ev.filter((e) => e.type === "start" && e.kind !== "noise").map((e) => e.kind));
+      assert.deepEqual(ev2, ["needle", "song"]);
+      await A.ctx.close();
+    });
+
     await t.test("3行のあいだの「はじめる」は無視／毎回出る（もう一度）", async () => {
       const A = await open(browser, base);
       await A.ctx.route("**/data/rules.json", async (route) => { const r = await route.fetch(); const j = await r.json(); j.intro.sec = 1.5; await route.fulfill({ response: r, json: j }); });

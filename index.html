@@ -320,7 +320,7 @@ const playMode=()=>K.readOpponent(D,opponent).mode; // cpu／room
 function tablesFor(lv){return TABLES[lv]||(TABLES[lv]=K.makeTables(D,lv))}
 function showCounts(){$("setupInfo").textContent=STR.t("counts",T.CHARS.size,T.WORDS.size,STR.tr(K.levelLabel(T.level)))}
 // 画面は2つ：はじめる前の画面と、遊ぶ画面。「もう一度」は同じ設定ですぐ始まる。「設定を変える」で前の画面へ戻る
-function showScreen(playing){hideEmotes();syncFace();closeEnd();$("setup").hidden=playing;$("game").hidden=!playing;document.body.classList.toggle("playing",playing);if(playing)bgmNoiseStop(0);else{cancelCount();bgmSongStop();bgmSetupSync()}}
+function showScreen(playing){hideEmotes();syncFace();closeEnd();$("setup").hidden=playing;$("game").hidden=!playing;document.body.classList.toggle("playing",playing);if(playing){if(!keepNoise)bgmNoiseStop(0)}else{cancelCount();bgmSongStop();bgmSetupSync()}}
 // ---------- 試合の曲と針の音・はじまりの数え下げ（KJ-133・D-131・D-133） ----------
 // はじめる前：ノイズの輪を小さく流す（最初に画面を触ったときから。スマホは触る前に音を鳴らせない）→「参」で針の音→「弐」「壱」→「壱」が消えて試合が始まる瞬間に、曲が鳴り出す。
 // 曲は元の録音を頭（針のノイズ）から鳴らし、曲が鳴り出す所（rules.bgm.onset_sec）が試合の始まりに重なる。終わったら頭に戻って鳴らし直す。最後の1分は少し速く。試合が終わったら1秒ほどで小さくして止める。
@@ -406,6 +406,7 @@ function bgmWatch(){
 // 遊び方の3行（KJ-151）：数え下げの前に、rules の intro.sec 秒だけ出す。とばせる。出すのは数え下げと同じ条件（countOn：チュートリアル・webdriver では出さない）
 //   CPU 戦・ひとり：とばすとすぐ数え下げへ。合言葉の部屋：二人の始まりの時刻はそろえたまま（始まりを intro.sec ぶん後ろへ）。とばしても3行が消えて「相手を待っています」になるだけで、始まりは早まらない
 let introTok=0;
+let keepNoise=false; // 部屋の3行のあいだ、ノイズの輪を止めない（showScreen が止めるのを見送る。針の音の時刻に bgmGo が消す）
 const introCfg=()=>{const c=countOn()&&D.rules&&D.rules.intro;return c&&c.sec>0?c:null};
 function runIntro(startAt,sec,room,done){
   const tok=++countSeq;introTok=tok;
@@ -986,7 +987,7 @@ function beginRoom(startRow){
   row=[];lastTried="";hideNope();
   showMsg(rm.role==="guest"?STR.t("roomHostSet",STR.tr(K.levelShort(rm.level)),STR.timeLabel(rm.timeLimit)):"");
   $("bCopyEnd").hidden=$("bShareEnd").hidden=true;hideChoices();setRoomMsg("");
-  buildHowto();showScreen(true);render();
+  buildHowto();keepNoise=!!ic;showScreen(true);keepNoise=false;render();
   if(cnt){if(ic)runIntro(t00,introSec,true,()=>runCount(startAt0,rm.timeLimit,()=>render()));else runCount(startAt0,rm.timeLimit,()=>render())}
 }
 

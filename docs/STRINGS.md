@@ -184,8 +184,13 @@
 | `roomCancelled` | やめた | Cancelled |
 | `roomHostSet` | 作った人の設定：レベル N5・5分 | Host's settings: level N5, 5分 |
 | `howtoSum` | しくみ | How it works |
+| `introAria` | 遊び方（試合の前の3行の読み上げ名。KJ-151） | How to play |
+| `intro1` | 手札の字を台に並べて言葉を作り、Play で放つ（試合の前の3行の1行目。KJ-151・仮） | Line up tiles on the table to make a word, then Play it |
+| `intro2` | Split・Join などで字を作り替える。詰まったら Redraw を長押し（KJ-151・仮） | Remake tiles with Split, Join and more. Stuck? Hold Redraw |
+| `intro3` | 放ったら山札から字を取る。先に50点で勝ち（50 は rules の win.score。KJ-151・仮） | After a Play, take tiles from the deck. First to 50 points wins |
+| `introSkip` | とばす（KJ-151） | Skip |
 | `again` | もう一度 | Play again |
-| `rematchWait` | 相手を待っています（合言葉の部屋で「もう一度」を押したあと。KJ-141・仮） | Waiting for your opponent... |
+| `rematchWait` | 相手を待っています（合言葉の部屋で「もう一度」を押したあと。KJ-141・仮。遊び方の3行を部屋でとばしたあとにも使う。KJ-151） | Waiting for your opponent... |
 | `rematchLeft` | 相手が抜けた（KJ-141・仮） | Your opponent left |
 | `TALLY`（js/strings.js） | この相手と 2勝1敗（引き分けがあれば 2勝1敗1分。KJ-141・仮） | vs this player: 2W 1L 1D |
 | `setupBtn` | 設定を変える | Change settings |
