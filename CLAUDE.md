@@ -50,6 +50,7 @@ npm test
 - `tests/game.test.js`：割る・くっつける・待ち時間・放つ・点数・使用済み・取る・引き直し・勝ち・CPU・ログ。時計と乱数は差し替えている（`tests/helpers.js`）
 - `tests/match.test.js`：合言葉の部屋の先着（場の札・言葉・勝ちの点・時間切れ・相手が抜けた）と、部屋を作る／入る・届いた行の確かめ・insert の時間切れ。つなぎは偽物（`KJ.memoryClaims`）。本物の Supabase には出さない
 - `tests/rematch.test.js`・`tests/rematch.browser.test.mjs`：合言葉の部屋の再戦と何勝何敗（KJ-141。二人とも「もう一度」で go が1つ・同じ次の match_id・押す順は問わない・片方だけなら待つ・抜けたら知らせる・送り直し・壊れた行を無視・何勝何敗の数え方と文・ログの頭「この相手と ○戦目」／画面：2つのページで3戦〔1勝0敗→1勝1敗→引き分け〕・「相手を待っています」〔終わりの画面にも〕・2戦目も場の先着が働く・「相手が抜けた」→「もう一度」ではじめる前の画面へ・作り直すと 0 から・CPU 戦には出ない）。`KJ_SHOT_REMATCH=<フォルダ>` で画像を書く
+- `tests/rematchgone.browser.test.mjs`（と tests/rematch.test.js の KJ-158）：再戦を待つあいだ、黙って閉じた相手に気づく（KJ-158。pagehide で leave を keepalive で送る〔visibilitychange の hidden では送らない〕・再戦の受け付けも ping 8秒・相手の行が25秒届かなければ抜けた扱い〔`r.oppGone()`〕・抜けたあとに go が来ても始めない・抜けた扱いで「もう一度」ははじめる前の画面へ。時計は `Date.now` をずらして試す）
 - `tests/counters.test.js`・`tests/counters.browser.test.mjs`：数＋助数詞（KJ-022。データ・読み・十円 が放てる・使った助数詞は使えない〔辞書の語にも・CPU も・二人とも〕・動けない・言い方／画面：否 の判子と「〇円は一度きり！」が真ん中に出て消える・ほかのはじかれ方でも出る）
 - `tests/emote.test.js`・`tests/emote.browser.test.mjs`：合言葉の部屋のエモート（KJ-142。数値と言葉の置き場・送ると二人に届く・ログ・3秒は続けて送れない・範囲外や壊れた行・二度届いても一度・「動いた」に数えない／画面：自分の行のボタン→4つの言葉→朱の判子が二人の画面に約1.5秒・押せない・375／320px・歯車で切〔kj-emote〕・CPU 戦で出ない・English でも日本語のまま）。`KJ_SHOT_EMOTE=<フォルダ>` で画像を書く
 - `tests/vibrate.test.js`・`tests/vibrate.browser.test.mjs`：スマホの振動（KJ-074。形の選び方・手ごとの形・切なら震えない・相手の手で震えない・`navigator.vibrate` が無い端末で落ちない。`navigator.vibrate` は差し替え）

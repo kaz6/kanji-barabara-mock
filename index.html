@@ -493,7 +493,7 @@ $("start").onclick=()=>{if(tutorialSeen())start();else startTutorial()};
 // 合言葉の部屋の「もう一度」（KJ-141）：試合が終わっているあいだは、同じ相手と同じレベル・時間でもう一試合（二人とも押したら始まる）。押したら「相手を待っています」。相手が抜けていたら、はじめる前の画面へ。試合の途中で押したときは今までどおり抜ける
 $("again").onclick=()=>{
   if(G&&G.match){
-    if(!G.over||!RM||RM.rem.oppLeft){toSetup();return}
+    if(!G.over||!RM||RM.rem.oppGone()){toSetup();return}
     if(!RM.rem.pressed){RM.rem.again();rmShow()}
     return;
   }
@@ -804,9 +804,9 @@ async function claimsGet(mid,kind,key,sinceSec){
   if(sinceSec)q.set("created_at","gte."+new Date((sinceSec-5)*1000).toISOString()); // 5秒前から読み直す（同じ行は捨てる）
   try{const r=await fetch(CLAIMS_URL+"?"+q,{headers:{apikey:LOG_KEY},signal:fetchTimeout()});if(!r.ok)return null;const j=await r.json();return Array.isArray(j)?j.map(normRow).filter(Boolean):null}catch(e){return null}
 }
-async function claimsInsert(row){
+async function claimsInsert(row,keepalive){
   try{
-    const r=await fetch(CLAIMS_URL,{method:"POST",headers:{apikey:LOG_KEY,"content-type":"application/json",Prefer:"return=representation"},body:JSON.stringify(row),signal:fetchTimeout()});
+    const r=await fetch(CLAIMS_URL,{method:"POST",headers:{apikey:LOG_KEY,"content-type":"application/json",Prefer:"return=representation"},body:JSON.stringify(row),signal:fetchTimeout(),...(keepalive?{keepalive:true}:{})});
     if(r.ok){let x=null;try{const j=await r.json();x=normRow(Array.isArray(j)?j[0]:j)}catch(e){}if(x)LINK.deliver(x);return {ok:true,row:x||row}}
     if(r.status===409){const q=await claimsGet(row.match_id,row.kind,row.key);return {ok:false,conflict:true,player:q&&q[0]?q[0].player:undefined}} // ぶつかった行の player を返す（約束）
     return {ok:false,error:"HTTP "+r.status};
@@ -860,6 +860,14 @@ const LINK=(()=>{
   };
 })();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)LINK.pollNow()});
+// KJ-158：ページを閉じる・離れるとき（pagehide。visibilitychange の hidden では送らない）、部屋にいれば leave の行を送る。閉じても届きやすいように fetch の keepalive で。届かないこともある（25秒の ping で気づく）
+function sendLeaveOnHide(){
+  try{
+    const src=MC||(RM&&RM.rem);if(!src||!src.leaveRow||(MC&&G&&G.over))return;
+    claimsInsert(src.leaveRow(),true);
+  }catch(e){}
+}
+window.addEventListener("pagehide",sendLeaveOnHide);
 const CLAIMS={insert:claimsInsert,subscribe:(mid,fn)=>LINK.subscribe(mid,fn),
   select:async(mid,kind)=>{const rows=await claimsGet(mid,kind);return rows?{ok:true,rows}:{ok:false,error:"つながらない"}}};
 
@@ -899,11 +907,11 @@ function goRematch(x){
   LINK.close(rm.matchId);
 }
 // 「もう一度」を押したあとの一言（相手を待っています／相手が抜けた）。何も無いときは今の一言のまま
-function rmText(){return RM&&G&&G.over&&G.match?(RM.rem.oppLeft?STR.t("rematchLeft"):RM.rem.pressed?STR.t("rematchWait"):""):""}
+function rmText(){return RM&&G&&G.over&&G.match?(RM.rem.oppGone()?STR.t("rematchLeft"):RM.rem.pressed?STR.t("rematchWait"):""):""}
 function rmShow(){
   if(!RM||!G||!G.over||!G.match)return;
   const t=rmText(),m=$("msg");
-  if(t)m.textContent=(RM.base?RM.base+"　":"")+t; // 結果の一言（勝ち！ ○対○）は残して、後ろに足す
+  if(t||RM.base)m.textContent=(RM.base&&t?RM.base+"　":RM.base||"")+t; // 結果の一言（勝ち！ ○対○）は残して、後ろに足す
   $("esRematch").textContent=t; // 終わりの画面（#endShow）が上に出ているあいだも見えるように、そこにも出す
 }
 // 合言葉の共有（KJ-107）：navigator.share で文とリンク（?room=合言葉）を渡す。無い端末は同じ文とリンクをクリップボードに写す

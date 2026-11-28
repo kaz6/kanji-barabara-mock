@@ -1911,6 +1911,7 @@
       return send("event", `${role}-${nonce}-p${pingN++}`, pl);
     };
     c.leave = () => send("event", `${role}-${nonce}-leave`, { type: "leave" });
+    c.leaveRow = () => ({ match_id: mid, kind: "event", key: `${role}-${nonce}-leave`, player: role, payload: { type: "leave" } }); // ページを閉じるときに index.html が keepalive で送る行（KJ-158）
     // 相手の通信が切れたか（抜けた行が来た／相手の行が goneSec 届かない）。試合は時間どおり進む
     c.oppGone = () => c.oppLeft || g.now() - (c.lastOppRowAt === null ? startAt : c.lastOppRowAt) > goneSec;
 
@@ -2167,6 +2168,14 @@
     const now = o.now || (() => Date.now() / 1000);
     const r = { pressed: false, oppAgain: false, oppLeft: false, went: false, stopped: false, nextId: null };
     let againSent = false, goSent = false, busy = false, lastTry = -Infinity;
+    // KJ-158：待っているあいだも「まだいる」（ping）を送り合う。相手の行が goneSec 届かなければ「相手が抜けた」と同じ扱い（試合中と同じ数。MATCH_PING_SEC・MATCH_GONE_SEC）
+    const pingSec = typeof o.pingSec === "number" ? o.pingSec : MATCH_PING_SEC;
+    const goneSec = typeof o.goneSec === "number" ? o.goneSec : MATCH_GONE_SEC;
+    const nonce = o.nonce || Math.floor((o.rand || Math.random)() * 1e9).toString(36);
+    const t0 = now();
+    let lastOppRowAt = t0, lastPing = t0, pingN = 0, wasGone = false;
+    const stale = () => now() - lastOppRowAt > goneSec;
+    r.oppGone = () => r.oppLeft || stale(); // 抜けた行が来た／相手の行が goneSec 届かない
     const timed = (p) => new Promise((res) => {
       let done = false;
       const t = setTimeout(() => { if (!done) { done = true; res({ ok: false, error: "時間切れ" }); } }, timeoutSec * 1000);
@@ -2179,15 +2188,18 @@
     const changed = () => { if (typeof o.onChange === "function") { try { o.onChange(r); } catch (e) { /* 画面の都合は止めない */ } } };
     // 送る：again（押したあと）・go（作った側が、二人とも押したあと）。届かなければ REMATCH_RETRY_SEC あけて送り直す（画面が定期的に呼ぶ）
     r.pump = async (force) => {
-      if (r.stopped || r.went || busy) return;
+      if (r.stopped || r.went) return;
+      if (stale() && !wasGone) { wasGone = true; changed(); } // 画面の「相手が抜けた」を出す
+      if (pingSec > 0 && !r.oppLeft && now() - lastPing >= pingSec) { lastPing = now(); send(`${role}-${nonce}-rp${pingN++}`, { type: "ping" }); } // 待たない（送れなくても先へ）
+      if (busy) return;
       if (!force && now() - lastTry < REMATCH_RETRY_SEC) return;
       busy = true; lastTry = now();
       try {
-        if (r.pressed && !againSent && !r.oppLeft) {
+        if (r.pressed && !againSent && !r.oppGone()) {
           const x = await send(`${role}-again`, { type: "again" });
           if (x.ok || x.conflict) againSent = true; // ぶつかった＝自分の行が入っている（この役の行は自分しか入れない）
         }
-        if (role === "host" && againSent && r.oppAgain && !goSent && !r.oppLeft && !r.went && !r.stopped) {
+        if (role === "host" && againSent && r.oppAgain && !goSent && !r.oppGone() && !r.went && !r.stopped) {
           if (!r.nextId) r.nextId = newMatchId(o.rand);
           const x = await send("host-go", { type: "go", next: r.nextId });
           if (x.ok || x.conflict) goSent = true;
@@ -2196,6 +2208,7 @@
     };
     r.again = async () => { if (r.stopped || r.went) return; r.pressed = true; changed(); await r.pump(true); };
     r.leave = () => send(`${role}-leave2`, { type: "leave" });
+    r.leaveRow = () => ({ match_id: mid, kind: "event", key: `${role}-leave2`, player: role, payload: { type: "leave" } }); // ページを閉じるときに index.html が keepalive で送る行（KJ-158）
     const go = (row) => {
       r.went = true; changed();
       if (typeof o.onGo === "function") o.onGo({ next: row.payload.next, createdAt: row.created_at });
@@ -2206,11 +2219,13 @@
       if (r.stopped || !row || typeof row !== "object" || row.match_id !== mid || row.kind !== "event" || !ROLES.includes(row.player)) return false;
       const p = row.payload;
       if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+      if (p.type === "go" && r.oppLeft) return false; // 抜けた行が来たあとに go が来ても始めない（KJ-158）。25秒の途絶えだけでは捨てない（go の行は作った側が生きている印。捨てると作った側だけ始まる）
+      if (row.player === oppRole) { lastOppRowAt = now(); if (wasGone && !r.oppLeft) { wasGone = false; changed(); } } // 相手の行が来た（戻ってきた）
       if (goOk(row, p)) return go(row); // 作った側は自分の go 行も（subscribe で）受け取って始める。入る側は作った側の行で始める
       if (row.player === role) { if (p.type === "again" && !r.pressed) { r.pressed = true; againSent = true; changed(); return true; } return false; }
       if (p.type === "leave") { if (r.oppLeft) return false; r.oppLeft = true; changed(); return true; }
       if (p.type === "again") { if (r.oppAgain) return false; r.oppAgain = true; changed(); r.pump(true); return true; }
-      return false;
+      return false; // ping などは「いる」ことの印だけ（上で時刻を更新した）
     };
     const unsub = claims.subscribe(mid, r.onRow);
     r.stop = () => { r.stopped = true; if (typeof unsub === "function") unsub(); };
