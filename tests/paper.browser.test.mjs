@@ -307,7 +307,7 @@ test("罫線と形：卓の上下は太い罫線・左に縦書きの見出し�
     assert.deepEqual(st.setBorder, ["1px", "solid"], "操作5つの外側の罫線");
     assert.equal(st.btns.length, 5);
     st.btns.forEach((b, i) => assert.deepEqual([b.r, b.rs], i < 4 ? ["1px", "solid"] : ["0px", "none"], `${b.id}：仕切りの罫線`));
-    assert.deepEqual(st.sel, ["rgb(156, 59, 46)", "2px", "rgb(246, 238, 214)", "rgb(42, 38, 34)"], "選んだ札＝弁柄の縁・札の色の地・墨の字");
+    assert.deepEqual(st.sel, ["rgb(156, 59, 46)", "1px", "rgb(246, 238, 214)", "rgb(42, 38, 34)"], "選んだ札＝弁柄の縁（KJ-153：border は 1px のまま・内側の outline 1px で2px に見せる）・札の色の地・墨の字");
     assert.deepEqual(st.plain, ["rgb(125, 115, 102)", "1px", "rgb(246, 238, 214)"], "ふつうの札＝補助色の細い縁");
     for (const [k, v] of Object.entries(st.radii)) assert.equal(v, "0px", `${k} の角丸はやめた`);
     assert.deepEqual(errors, []);
