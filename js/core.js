@@ -334,6 +334,14 @@
     const num = cs.slice(0, -1).join("");
     return T.COUNTER_NUMS.has(num) ? { num, counter: cs[cs.length - 1] } : null;
   };
+  // 號外の見出しに出さない語（KJ-161。作者 2026-11-29 10:11：日付・数の語は面白みが薄い）。放つのは今まで通りできる。外し方はここ1か所
+  // ① 数＋助数詞（十円・二十日 など） ② 数の字（一〜十・百・千・万・二十〜九十 の字）と 日・月・年・時・分・週 だけでできた語（十一日・五月・三年 など）
+  const HEADLINE_DATE_CHARS = new Set(["日", "月", "年", "時", "分", "週"]);
+  const headlineSkipped = (T, w) => {
+    if (counterParts(T, w)) return true;
+    const nums = new Set(); for (const n of T.COUNTER_NUMS || []) for (const c of n) nums.add(c);
+    return [...w].every((c) => nums.has(c) || HEADLINE_DATE_CHARS.has(c));
+  };
   // 放った言葉（used）に使われた助数詞（辞書にもともとある 百円・一人 なども数える。二人とも同じ）
   const usedCounters = (T, used) => {
     const out = new Set();
@@ -1040,7 +1048,7 @@
       const mine = hdHand(g.me), theirs = hdHand(g.cpu);
       const clue = new Set([...g.field.map((x) => kanaOf(T, x.c)), ...g.me.cards.filter((x) => !x.tray).map((x) => kanaOf(T, x.c)),
         ...(g.cpu.remote ? theirs : g.solo ? [] : g.cpu.cards.filter((x) => !x.tray).map((x) => kanaOf(T, x.c)))]);
-      const all = T.COMMON_WORDS.filter((w) => { const n = [...w.w].length; return n >= HL.min_len && n <= HL.max_len && !headSeen.has(w.w) && !g.isUsed(w.w) && [...w.w].every((c) => T.HOLD.has(c) && isChar(T, c)); });
+      const all = T.COMMON_WORDS.filter((w) => { const n = [...w.w].length; return n >= HL.min_len && n <= HL.max_len && !headSeen.has(w.w) && !g.isUsed(w.w) && !headlineSkipped(T, w.w) && [...w.w].every((c) => T.HOLD.has(c) && isChar(T, c)); });
       const hasClue = (w) => [...w.w].some((c) => clue.has(c));
       const instant = (w) => hdCovers(mine, w.w) || hdCovers(theirs, w.w);
       const tiers = [all.filter((w) => hasClue(w) && !instant(w)), all.filter((w) => !instant(w)), all.filter(hasClue), all];
@@ -2461,7 +2469,7 @@
   return {
     kansuji, daiji, aoriLine, aoriShareLine, issueLabel, kansujiDate, shareResultText, siteUrl, toKatakana, senkyoLines,
     FILES, OPPONENTS, PLAY_MODES, CPU_POWERS, readOpponent, opponentKey, LEVELS, timeChoices, normTime, vibratePattern, timeLabel, levelLabel, levelShort, makeTables, isN5, isLevelChar, isChar, radicalNote, radicalFormNote, joinPartners, joinNote, JOIN_NOTE_MODES, splitOnce, canSplit, delivered, joinResults, joinReversed,
-    releasable, effectText, counterParts, usedCounters, counterBlocked, counterReading, rejectText, scoreOf, kanaOf, kanaText, romaji, charReading, charReadingLine, wordReadingLine, wordCharOk, KANA_ONLY_WHY, homoChars, marks, markKinds, cutSpec, FACES, FACE_LABEL, faceJoins, faceResults, rulesLabel, opponentLabel, createGame, createTutorial, TUTORIAL_OPPONENT, playLogRow, endShow, kotobankUrl, END_LABELS, logSendAllowed, playLogResult, PLAY_LOG_LIMITS,
+    releasable, effectText, counterParts, headlineSkipped, usedCounters, counterBlocked, counterReading, rejectText, scoreOf, kanaOf, kanaText, romaji, charReading, charReadingLine, wordReadingLine, wordCharOk, KANA_ONLY_WHY, homoChars, marks, markKinds, cutSpec, FACES, FACE_LABEL, faceJoins, faceResults, rulesLabel, opponentLabel, createGame, createTutorial, TUTORIAL_OPPONENT, playLogRow, endShow, kotobankUrl, END_LABELS, logSendAllowed, playLogResult, PLAY_LOG_LIMITS,
     strSeed, seededRand, matchRand, ROLES, ROOM_OPPONENT, MATCH_END_GRACE_SEC, MATCH_INSERT_TIMEOUT_SEC, MATCH_PING_SEC, MATCH_HAND_SEC, MATCH_GONE_SEC, handTiles, handPayload, parseHandTiles, ROOM_LOBBY_TTL_SEC,
     createMatchClient, createRematch, tallyNew, tallyAdd, tallyLine, memoryClaims, newMatchId, newRoomCode, roomCodeFromSearch, roomShareUrl, roomLobbyId, findRoom, hostRoom, joinRoom, startRoom, roomStartAt, bgmPlan, roomWaiter,
   };
