@@ -295,3 +295,49 @@ test("部屋：見出しの行の返事だけ落ちても、送り直しで保�
   assert.equal(g.headlineOut, null, "保留が消える");
   assert.ok(hl <= 2, `見出しの行は多くて2回（${hl}）`);
 });
+
+// KJ-161：見出しの候補から、日付・数の語を外す（作者 2026-11-29 10:11）。放つのは今まで通りできる
+test("KJ-161 外す語：数＋助数詞と、数の字・日月年時分週だけの語（十一日・二十日・十円・五月・三年）。ふつうの語は外さない", () => {
+  for (const w of ["十一日", "二十日", "十円", "五月", "三年", "三十一日", "一時", "百円"]) assert.equal(K.headlineSkipped(T, w), true, w);
+  for (const w of ["一人前", "一年生", "一日中", "下水道", "大学生"]) assert.equal(K.headlineSkipped(T, w), false, w);
+});
+
+test("KJ-161 見出しの候補（N5・N4・全部の段）に、日付・数の語が1つも無い。外したあとも候補は残る", () => {
+  for (const [lv, t] of [["N5", T], ["N4", T4]]) {
+    const g = mk(1, "normal", lv);
+    const tiers = g.headlineCandidates();
+    for (const [i, tier] of tiers.entries()) {
+      assert.ok(tier.length > 0 || i < 3, `${lv} 段${i}：候補がある（最後の段は空でない）`);
+      for (const w of tier) assert.equal(K.headlineSkipped(t, w.w), false, `${lv}：${w.w} は候補にしない`);
+    }
+    assert.ok(tiers[3].length >= 30, `${lv}：外したあとの候補（${tiers[3].length}）`);
+  }
+});
+
+test("KJ-161 見出しに出ない語でも、放つのは今まで通り（点は普通・倍にならない）", () => {
+  const g = mk(5, "solo");
+  const w = "十一日";
+  assert.ok(g.headline.word !== w);
+  assert.equal(g.scoreFor(w).pts, K.scoreOf(D, T, w).pts);
+});
+
+test("KJ-161 見出しは何度替えても日付・数の語にならない（20試合×10回）", () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = mk(seed, "solo", seed % 2 ? "N5" : "N4");
+    const t = seed % 2 ? T : T4;
+    for (let i = 0; i < 10; i++) { assert.ok(g.headline); assert.equal(K.headlineSkipped(t, g.headline.word), false, g.headline.word); g.nextHeadline(); }
+  }
+});
+
+test("KJ-161 逃げ道：手がかりの条件で選べないとき（段0〜2が空）も、条件をゆるめた段から日付・数の語でない語が選ばれる", () => {
+  for (const [lv, t] of [["N5", T], ["N4", T4]]) {
+    for (const empty of [[0], [0, 1], [0, 1, 2]]) {
+      const g = mk(2, "normal", lv);
+      const real = g.headlineCandidates();
+      g.headlineCandidates = () => real.map((a, i) => (empty.includes(i) ? [] : a));
+      assert.ok(g.nextHeadline(), `${lv}：選べる`);
+      assert.equal(g.headlineTier, empty.length, `${lv}：段${empty.length}まで下がる`);
+      assert.equal(K.headlineSkipped(t, g.headline.word), false, g.headline.word);
+    }
+  }
+});
