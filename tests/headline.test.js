@@ -328,3 +328,16 @@ test("KJ-161 見出しは何度替えても日付・数の語にならない（2
     for (let i = 0; i < 10; i++) { assert.ok(g.headline); assert.equal(K.headlineSkipped(t, g.headline.word), false, g.headline.word); g.nextHeadline(); }
   }
 });
+
+test("KJ-161 逃げ道：手がかりの条件で選べないとき（段0〜2が空）も、条件をゆるめた段から日付・数の語でない語が選ばれる", () => {
+  for (const [lv, t] of [["N5", T], ["N4", T4]]) {
+    for (const empty of [[0], [0, 1], [0, 1, 2]]) {
+      const g = mk(2, "normal", lv);
+      const real = g.headlineCandidates();
+      g.headlineCandidates = () => real.map((a, i) => (empty.includes(i) ? [] : a));
+      assert.ok(g.nextHeadline(), `${lv}：選べる`);
+      assert.equal(g.headlineTier, empty.length, `${lv}：段${empty.length}まで下がる`);
+      assert.equal(K.headlineSkipped(t, g.headline.word), false, g.headline.word);
+    }
+  }
+});
